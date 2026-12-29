@@ -19,5 +19,9 @@ jobs:
       - run: |
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.90.0
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      # PR ごとに保存すると容量の上限を超え、main のキャッシュが消されるおそれがある。
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo install --locked kani-verifier && cargo kani setup
       - run: cargo kani -p engine

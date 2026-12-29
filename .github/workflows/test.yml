@@ -23,4 +23,8 @@ jobs:
       - run: rustup toolchain install 1.90.0 --profile minimal && rustup default 1.90.0
       - if: ${{ runner.os == 'Linux' }}
         run: sudo apt-get update && sudo apt-get install --yes libasound2-dev libdbus-1-dev
+      # PR ごとに保存すると容量の上限を超え、main のキャッシュが消されるおそれがある。
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo test --workspace
