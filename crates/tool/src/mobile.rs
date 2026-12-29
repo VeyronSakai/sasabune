@@ -258,6 +258,13 @@ impl Build<'_> {
             "CFBundleShortVersionString": self.settings.version,
             "CFBundleVersion": self.settings.build.to_string(),
             "LSRequiresIPhoneOS": true,
+            // iOS 27 の SDK で作ったアプリは、これがないと起動できない。
+            "UIApplicationSceneManifest": {
+                "UIApplicationSupportsMultipleScenes": false,
+                "UISceneConfigurations": {
+                    "UIWindowSceneSessionRoleApplication": [{ "UISceneConfigurationName": "Default" }],
+                },
+            },
             "UILaunchScreen": {},
             "UIRequiresFullScreen": true,
             "UIStatusBarHidden": true,
