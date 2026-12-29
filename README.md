@@ -1,10 +1,12 @@
 # sasabune
 
-AI エージェントがゲームを書き、動かし、検査するための Rust 製ゲームエンジン。2D と 3D のゲームを、macOS、iOS、Android で動かせる。開発の初期段階で、実機ではまだ確かめていない。
+A game engine written in Rust, built for AI agents to write, run and check games. It runs 2D and 3D games on macOS, iOS and Android.
 
-- [ゲームの書き方](docs/guide.md)
+It is at an early stage. The sample games have run on an iPhone, but not yet on a physical Android device. Command output and the text in the sample games are currently in Japanese.
 
-## 試し方
+- [Writing a game](docs/guide.md)
+
+## Getting started
 
 ```bash
 cargo run -p marble -- run
@@ -12,15 +14,15 @@ cargo run -p jumper -- view
 cargo run -p escape -- explore
 ```
 
-1 つ目は 3D の玉転がしを遊ぶ。2 つ目は 2D のジャンプゲームを、巻き戻しのできるビューアで開く。3 つ目は脱出ゲームの詰みを探す。
+The first command plays a 3D marble game. The second opens a 2D platformer in a viewer that can rewind. The third searches an escape game for dead ends.
 
-新しいゲームは次のコマンドで作る。
+Create a new game with:
 
 ```bash
-cargo run -p engine-tool -- new <名前>
+cargo run -p engine-tool -- new <name>
 ```
 
-Claude Code から MCP サーバーで同じ操作を使うには、このフォルダの直下に次の内容で `.mcp.json` を作る。
+To use the same operations from Claude Code through the MCP server, create `.mcp.json` in the root of this repository:
 
 ```json
 {
@@ -33,20 +35,27 @@ Claude Code から MCP サーバーで同じ操作を使うには、このフォ
 }
 ```
 
-コマンドの結果は JSON で出る。終了コードは、成功が 0、ゲームの問題が見つかったときが 1、使い方の誤りや読み書きの失敗が 2、調べきれなかったときが 3 になる。
+Games print their results as JSON and use these exit codes:
 
-## 構成
-
-| 場所 | 内容 |
+| Code | Meaning |
 |---|---|
-| `crates/engine` | シーンの読み込みと検査、状態の更新、記録と再生、詰みの探索、CLI |
-| `crates/physics` | 2D と 3D の物理 |
-| `crates/app` | 描画、文字、音、ビューア、iOS と Android での起動 |
-| `crates/tool` | ひな形の作成、スマートフォン向けのビルド、MCP サーバー |
-| `plugins/fake_ads` | 広告の SDK の代わりをする、プラグインの見本 |
-| `games` | 見本のゲーム |
+| 0 | Success |
+| 1 | A problem was found in the game |
+| 2 | Wrong usage, or a file could not be read or written |
+| 3 | The search stopped before covering every state |
 
-## テスト
+## Layout
+
+| Path | Contents |
+|---|---|
+| `crates/engine` | Scene loading and checking, state updates, recording and replay, dead-end search, CLI |
+| `crates/physics` | 2D and 3D physics |
+| `crates/app` | Rendering, text, audio, the viewer, and startup on iOS and Android |
+| `crates/tool` | Project skeletons, mobile builds, the MCP server |
+| `plugins/fake_ads` | A sample plugin that stands in for an ad SDK |
+| `games` | Sample games |
+
+## Tests
 
 ```bash
 cargo test --workspace
@@ -54,6 +63,8 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo kani -p engine
 ```
 
-## ライセンス
+The last command needs [Kani](https://model-checking.github.io/kani/).
+
+## License
 
 [MIT](LICENSE)
