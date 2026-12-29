@@ -258,7 +258,7 @@ impl Build<'_> {
             "CFBundleShortVersionString": self.settings.version,
             "CFBundleVersion": self.settings.build.to_string(),
             "LSRequiresIPhoneOS": true,
-            // iOS 27 の SDK で作ったアプリは、これがないと起動できない。
+            // Apps built with the iOS 27 SDK crash at launch without this.
             "UIApplicationSceneManifest": {
                 "UIApplicationSupportsMultipleScenes": false,
                 "UISceneConfigurations": {

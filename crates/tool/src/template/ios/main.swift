@@ -27,12 +27,12 @@ enum Engine {
     }
 }
 
-/// winit 0.30 が作ったウィンドウをシーンに入れる。シーンに入っていないウィンドウは表示されない。
+/// Moves the window created by winit 0.30 into the scene. A window outside a scene is not shown.
 enum SceneWindows {
     private static var waiting: [UIWindow] = []
     private static var observers: [NSObjectProtocol] = []
 
-    /// `game_main` より前に呼ぶ。winit はシーンがつながる前にウィンドウを作る。
+    /// Call this before `game_main`. winit creates its window before the scene connects.
     static func start() {
         let center = NotificationCenter.default
         observers = [
@@ -53,7 +53,7 @@ enum SceneWindows {
         let windows = waiting
         waiting = []
         for window in windows {
-            // 先にシーンに入れないと、横向きのゲームで安全領域が縦向きのままになる。
+            // Set the scene before the controller, or landscape games may keep a portrait safe area.
             let controller = window.rootViewController
             window.rootViewController = nil
             window.windowScene = scene
