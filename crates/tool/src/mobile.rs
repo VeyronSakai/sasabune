@@ -481,7 +481,7 @@ android {{
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }}
-    // シーンの名前は `.` や `_` で始まることもある。
+    // Scene names may start with `.` or `_`.
     androidResources {{
         ignoreAssetsPattern = ""
     }}

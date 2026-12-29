@@ -1,5 +1,5 @@
 //! Startup on iOS and Android, and the boundary with native code.
-#![expect(unsafe_code, reason = "Swift と Java から呼ばれる関数を持つ")]
+#![expect(unsafe_code, reason = "has functions called from Swift and Java")]
 
 use std::time::SystemTime;
 
@@ -12,7 +12,10 @@ use crate::host::Host;
 use crate::window;
 
 fn run<G: Game>(assets: Assets, event_loop: EventLoop<()>) -> Result<(), Failure> {
-    #[expect(clippy::disallowed_methods, reason = "乱数の種を決めるだけで、状態には残らない")]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "only picks the random seed and never enters the state"
+    )]
     let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
     let session = Session {
         assets,
