@@ -86,3 +86,14 @@ jobs:
     needs: paths-filter
     if: ${{ needs.paths-filter.outputs.verify == 'true' }}
     uses: ./.github/workflows/verify.yml
+
+  # Rulesets の必須チェックにはこのジョブだけを登録する。
+  # 省かれたジョブは「lint / lint」ではなく「lint」と報告されるので、個別に登録するとマージできなくなる。
+  required-checks:
+    needs: [paths-filter, lint, test, build-mobile, verify]
+    if: ${{ always() }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: exit 1
