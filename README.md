@@ -56,6 +56,4 @@ cargo kani -p engine
 
 ## ライセンス
 
-[MIT](LICENSE-MIT) と [Apache License 2.0](LICENSE-APACHE) のどちらかを選んで使える。
-
-このリポジトリに送られたコードは、送った人が別に断らない限り、同じ 2 つのライセンスで提供されたものとして扱う。
+[MIT](LICENSE)
