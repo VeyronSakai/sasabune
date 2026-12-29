@@ -14,7 +14,7 @@ enum Engine {
     static func reply(_ plugin: String, _ payload: [String: Any]) {
         guard let data = try? JSONSerialization.data(withJSONObject: payload),
             let text = String(data: data, encoding: .utf8)
-        else { return print("\(plugin): 返事を JSON にできません") }
+        else { return print("\(plugin): cannot turn the reply into JSON") }
         engine_deliver(plugin, text)
     }
 
@@ -71,7 +71,7 @@ engine_set_handler { plugin, payload in
     let name = String(cString: plugin)
     let value = try? JSONSerialization.jsonObject(with: Data(String(cString: payload).utf8))
     guard let target = Engine.plugins[name] else {
-        return print("\(name) というプラグインはありません")
+        return print("There is no plugin \(name)")
     }
     target.call(value as? [String: Any] ?? [:])
 }

@@ -19,7 +19,7 @@ public final class FakeAds implements Plugin {
     @Override
     public void call(JSONObject payload) throws JSONException {
         if (!payload.optString("show").equals("rewarded")) {
-            MainActivity.reply("ads", new JSONObject().put("error", "知らない要求です"));
+            MainActivity.reply("ads", new JSONObject().put("error", "unknown request"));
             return;
         }
         new AlertDialog.Builder(activity)

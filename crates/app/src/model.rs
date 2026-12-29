@@ -110,7 +110,7 @@ pub(crate) fn load(bytes: &[u8]) -> Result<Vec<Part>, String> {
     let scene = document
         .default_scene()
         .or_else(|| document.scenes().next())
-        .ok_or("シーンが入っていません")?;
+        .ok_or("the model has no scene")?;
     let mut parts = Vec::new();
     let mut stack: Vec<_> = scene.nodes().map(|node| (node, Mat4::IDENTITY)).collect();
     while let Some((node, parent)) = stack.pop() {
@@ -118,12 +118,12 @@ pub(crate) fn load(bytes: &[u8]) -> Result<Vec<Part>, String> {
         stack.extend(node.children().map(|child| (child, matrix)));
         for primitive in node.mesh().iter().flat_map(|mesh| mesh.primitives()) {
             if primitive.mode() != gltf::mesh::Mode::Triangles {
-                return Err("三角形以外の形状には対応していません".into());
+                return Err("only triangle meshes are supported".into());
             }
             parts.push(read_part(&primitive, &matrix, &buffers, &images)?);
         }
     }
-    if parts.is_empty() { Err("形状が入っていません".into()) } else { Ok(parts) }
+    if parts.is_empty() { Err("the model has no mesh".into()) } else { Ok(parts) }
 }
 
 fn read_part(
@@ -133,8 +133,11 @@ fn read_part(
     images: &[gltf::image::Data],
 ) -> Result<Part, String> {
     let reader = primitive.reader(|buffer| buffers.get(buffer.index()).map(|data| &data.0[..]));
-    let positions: Vec<Vec3> =
-        reader.read_positions().ok_or("頂点の位置がありません")?.map(Vec3::from).collect();
+    let positions: Vec<Vec3> = reader
+        .read_positions()
+        .ok_or("the mesh has no vertex positions")?
+        .map(Vec3::from)
+        .collect();
     let indices: Vec<u32> = match reader.read_indices() {
         Some(indices) => indices.into_u32().collect(),
         None => (0..positions.len() as u32).collect(),
@@ -142,7 +145,7 @@ fn read_part(
     if !indices.len().is_multiple_of(3)
         || indices.iter().any(|&index| index as usize >= positions.len())
     {
-        return Err("三角形の番号が正しくありません".into());
+        return Err("the triangle indices are invalid".into());
     }
     let normals: Vec<Vec3> = match reader.read_normals() {
         Some(normals) => normals.map(Vec3::from).collect(),
@@ -166,7 +169,8 @@ fn read_part(
     let material = primitive.material().pbr_metallic_roughness();
     let image = match material.base_color_texture() {
         Some(texture) => {
-            let image = images.get(texture.texture().source().index()).ok_or("画像がありません")?;
+            let image =
+                images.get(texture.texture().source().index()).ok_or("the image does not exist")?;
             Some((image.width, image.height, to_rgba(image)?))
         }
         None => None,
@@ -191,6 +195,6 @@ fn to_rgba(image: &gltf::image::Data) -> Result<Vec<u8>, String> {
             Ok(image.pixels.chunks_exact(3).flat_map(|p| [p[0], p[1], p[2], 255]).collect())
         }
         gltf::image::Format::R8 => Ok(image.pixels.iter().flat_map(|&p| [p, p, p, 255]).collect()),
-        other => Err(format!("{other:?} 形式の画像には対応していません")),
+        other => Err(format!("images in {other:?} format are not supported")),
     }
 }

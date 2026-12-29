@@ -33,13 +33,13 @@ public final class MainActivity extends NativeActivity {
         runOnUiThread(() -> {
             Plugin plugin = plugins.get(name);
             if (plugin == null) {
-                Log.e("engine", name + " というプラグインはありません");
+                Log.e("engine", "There is no plugin " + name);
                 return;
             }
             try {
                 plugin.call(new JSONObject(payload));
             } catch (JSONException error) {
-                Log.e("engine", name + ": 要求を読めません", error);
+                Log.e("engine", name + ": cannot read the request", error);
             }
         });
     }

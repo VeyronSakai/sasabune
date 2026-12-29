@@ -46,7 +46,7 @@ impl TransformSource {
     pub fn build(&self) -> Result<Transform, &'static str> {
         let values = [self.position, self.rotation, self.scale];
         if !values.iter().flatten().all(|value| value.is_finite()) {
-            return Err("f32 で表せる範囲を超えています");
+            return Err("out of range for f32");
         }
         let [x, y, z] = self.rotation.map(f32::to_radians);
         Ok(Transform {

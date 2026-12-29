@@ -44,7 +44,7 @@ pub(crate) fn send(message: &NativeMessage) {
 }
 
 fn unhandled(message: &NativeMessage) {
-    eprintln!("受け取る処理がないネイティブの要求です: {} {}", message.plugin, message.payload);
+    eprintln!("no handler for this native request: {} {}", message.plugin, message.payload);
 }
 
 pub(crate) fn receive() -> Vec<NativeMessage> {

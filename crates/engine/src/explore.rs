@@ -42,11 +42,11 @@ pub enum FindingKind {
 impl fmt::Display for FindingKind {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            Self::Invariant { name } => write!(f, "不変条件 `{name}` が破れました"),
-            Self::Stuck => f.write_str("ここからは、どう操作してもクリアできません"),
+            Self::Invariant { name } => write!(f, "the invariant `{name}` was broken"),
+            Self::Stuck => f.write_str("the game cannot be cleared from here, whatever the input"),
             Self::RecordAffectsRules => f.write_str(
-                "RECORD_ONLY の値か経過した回数によって、次の状態が変わりました。\
-                 影響する値から RECORD_ONLY を外してください",
+                "a RECORD_ONLY value or the tick count changed the next state. \
+                 Remove RECORD_ONLY from the values that affect it",
             ),
         }
     }

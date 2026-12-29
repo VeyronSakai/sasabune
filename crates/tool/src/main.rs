@@ -7,11 +7,11 @@ mod project;
 use std::process::ExitCode;
 
 const USAGE: &str = "\
-使い方: cargo run -p engine-tool -- <コマンド>
-  new <名前>        games/ に新しいゲームを作る
-  build <ios|android> <名前> [--release] [--device]
-                    スマートフォンのアプリを作る。iOS は --device がなければシミュレータ用
-  mcp               MCP サーバーとして動く（標準入出力）";
+Usage: cargo run -p engine-tool -- <command>
+  new <name>        Create a new game in games/
+  build <ios|android> <name> [--release] [--device]
+                    Build a mobile app. Without --device, iOS builds for the simulator
+  mcp               Run as an MCP server over standard input and output";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();

@@ -63,7 +63,7 @@ impl Screen {
         let size = full_size(&window);
         let mut config = surface
             .get_default_config(&adapter, size.width.max(1), size.height.max(1))
-            .ok_or("この GPU では窓に描けません")?;
+            .ok_or("this GPU cannot draw to the window")?;
         let formats = surface.get_capabilities(&adapter).formats;
         config.format =
             formats.iter().copied().find(|f| *f != f.remove_srgb_suffix()).unwrap_or(config.format);
@@ -97,7 +97,10 @@ impl Screen {
 
 impl<G: Game> Handler<G> {
     fn draw(&mut self) {
-        #[expect(clippy::disallowed_methods, reason = "進める量は回数に変えてから状態に渡す")]
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "converted to a tick count before it reaches the state"
+        )]
         let now = Instant::now();
         let elapsed = self.last.replace(now).map_or(0.0, |last| (now - last).as_secs_f32());
         let Some(screen) = &mut self.screen else { return };

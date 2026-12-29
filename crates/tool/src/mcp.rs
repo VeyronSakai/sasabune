@@ -49,7 +49,7 @@ fn answer(root: &Path, request: &Value) -> Option<Value> {
                 "protocolVersion": version,
                 "capabilities": { "tools": {} },
                 "serverInfo": { "name": "engine", "version": env!("CARGO_PKG_VERSION") },
-                "instructions": "最初に guide を読む。シーンやコードを変えたら check と test を呼び、shot で見た目を確かめる。",
+                "instructions": "Read guide first. After changing scenes or code, call check and test, then use shot to see how it looks.",
             })
         }
         "ping" => json!({}),
@@ -64,22 +64,26 @@ fn answer(root: &Path, request: &Value) -> Option<Value> {
                 }
             }
         }
-        other => return Some(failure(id, -32601, &format!("`{other}` には対応していません"))),
+        other => return Some(failure(id, -32601, &format!("`{other}` is not supported"))),
     };
     Some(json!({ "jsonrpc": "2.0", "id": id, "result": result }))
 }
 
 /// Arguments that decide how a run advances. They become the CLI options of the same names.
 const PROGRESS: [(&str, &str, &str); 5] = [
-    ("scene", "string", "開くシーン。省くとゲームの最初のシーン"),
-    ("seed", "integer", "乱数の種。省くと 0"),
+    ("scene", "string", "Scene to open. Defaults to the game's first scene"),
+    ("seed", "integer", "Random seed. Defaults to 0"),
     (
         "inputs",
         "array",
-        "1 回ごとの入力の列。形はゲームの Input による。続くところは {\"repeat\": 30, \"input\": {...}} と書ける",
+        "List of inputs, one per tick. The shape depends on the game's Input. Write {\"repeat\": 30, \"input\": {...}} for a run of the same input",
     ),
-    ("ticks", "integer", "進める回数。1 秒は 60 回。inputs より多ければ、残りは何も操作しない"),
-    ("replay", "string", "inputs の代わりに使う記録のファイル。エンジンのフォルダからのパス"),
+    (
+        "ticks",
+        "integer",
+        "Number of ticks to advance, at 60 per second. Ticks beyond inputs run with no input",
+    ),
+    ("replay", "string", "Recording to use instead of inputs, as a path from the engine folder"),
 ];
 
 fn tools() -> Vec<Value> {
@@ -91,7 +95,7 @@ fn tools() -> Vec<Value> {
         let mut properties = Map::new();
         if name != "guide" {
             let what =
-                if name == "new_game" { "作るゲームの名前" } else { "ゲームの名前" };
+                if name == "new_game" { "Name of the game to create" } else { "Name of the game" };
             properties.insert("game".into(), json!({ "type": "string", "description": what }));
         }
         for (key, kind, about) in PROGRESS.iter().filter(|(key, ..)| progress.contains(key)) {
@@ -106,44 +110,57 @@ fn tools() -> Vec<Value> {
     };
     let all = ["scene", "seed", "inputs", "ticks", "replay"];
     let game = ["game"];
-    let record = json!({ "record": { "type": "string", "description": "記録を保存するファイル" } });
+    let record =
+        json!({ "record": { "type": "string", "description": "File to save the recording to" } });
     vec![
-        tool("guide", "ゲームの書き方の案内を読む。", &[], json!({}), &[]),
-        tool("new_game", "games/ に新しいゲームのひな形を作る。", &[], json!({}), &game),
-        tool("check", "すべてのシーンを検査し、問題を場所つきで返す。", &[], json!({}), &game),
-        tool("schema", "シーンに書ける内容を JSON Schema で返す。", &[], json!({}), &game),
-        tool("test", "ゲームのテストを実行する。", &[], json!({}), &game),
-        tool("run", "画面なしで実行し、最後の状態のハッシュを返す。", &all, record.clone(), &game),
+        tool("guide", "Read the guide to writing a game.", &[], json!({}), &[]),
+        tool("new_game", "Create the skeleton of a new game in games/.", &[], json!({}), &game),
+        tool(
+            "check",
+            "Check every scene and return the problems with their locations.",
+            &[],
+            json!({}),
+            &game,
+        ),
+        tool("schema", "Return a JSON Schema of what a scene can contain.", &[], json!({}), &game),
+        tool("test", "Run the game's tests.", &[], json!({}), &game),
+        tool(
+            "run",
+            "Run without a screen and return the hash of the final state.",
+            &all,
+            record.clone(),
+            &game,
+        ),
         tool(
             "query",
-            "進めた後の、エンティティの位置とコンポーネントを返す。",
+            "Advance the game and return the transforms and components of its entities.",
             &all,
-            json!({ "entity": { "type": "string", "description": "調べるエンティティのパス。例: Main/Player" },
-                "every": { "type": "integer", "description": "この回数ごとに、途中の状態も返す" } }),
+            json!({ "entity": { "type": "string", "description": "Path of the entity to inspect. Example: Main/Player" },
+                "every": { "type": "integer", "description": "Also return the state every this many ticks" } }),
             &game,
         ),
         tool(
             "shot",
-            "進めた後の画面を画像で返す。",
+            "Advance the game and return the screen as an image.",
             &all,
-            json!({ "size": { "type": "string", "description": "幅x高さ。省くと 720x1280" } }),
+            json!({ "size": { "type": "string", "description": "Width x height. Defaults to 720x1280" } }),
             &game,
         ),
         tool(
             "explore",
-            "起こりうる状態を調べ、ルールを破る操作の列や詰みを探す。Game::rules が要る。",
+            "Search the reachable states for dead ends and inputs that break the rules. Needs Game::rules.",
             &["scene", "seed"],
             json!({
                 "record": record["record"],
-                "max_states": { "type": "integer", "description": "調べる状態の数の上限" },
+                "max_states": { "type": "integer", "description": "Maximum number of states to search" },
             }),
             &game,
         ),
         tool(
             "replay",
-            "記録を再生し、同じ状態になるかを確かめる。",
+            "Play back a recording and check that it reaches the same states.",
             &[],
-            json!({ "file": { "type": "string", "description": "記録のファイル" } }),
+            json!({ "file": { "type": "string", "description": "Recording file" } }),
             &["game", "file"],
         ),
     ]
@@ -161,13 +178,12 @@ fn call(root: &Path, name: &str, arguments: &Map<String, Value>) -> Result<Conte
         return Ok((vec![text(guide)], false));
     }
     let known = tools();
-    let tool =
-        known.iter().find(|tool| tool["name"] == name).ok_or("そのような道具はありません")?;
+    let tool = known.iter().find(|tool| tool["name"] == name).ok_or("there is no such tool")?;
     let properties = &tool["inputSchema"]["properties"];
     if let Some(unknown) = arguments.keys().find(|key| properties.get(key.as_str()).is_none()) {
-        return Err(format!("`{name}` に `{unknown}` という引数はありません"));
+        return Err(format!("`{name}` has no argument `{unknown}`"));
     }
-    let game = arguments.get("game").and_then(Value::as_str).ok_or("game が必要です")?;
+    let game = arguments.get("game").and_then(Value::as_str).ok_or("game is required")?;
     if name == "new_game" {
         return project::create(root, game).map(|message| (vec![text(message)], false));
     }

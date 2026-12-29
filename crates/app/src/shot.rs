@@ -32,14 +32,14 @@ pub(crate) fn connect(
         compatible_surface: surface,
         ..Default::default()
     }))
-    .map_err(|error| format!("GPU が見つかりません: {error}"))?;
+    .map_err(|error| format!("no GPU found: {error}"))?;
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
         // Request only what is needed so that it runs on older devices too.
         required_limits:
             wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits()),
         ..Default::default()
     }))
-    .map_err(|error| format!("GPU を使えません: {error}"))?;
+    .map_err(|error| format!("cannot use the GPU: {error}"))?;
     Ok((adapter, device, queue))
 }
 

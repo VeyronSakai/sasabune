@@ -243,7 +243,7 @@ impl<G: Game> Host<G> {
         let mut overlays = vec![
             Overlay::Box { area: bar.whole, color: [0.08, 0.09, 0.11, 0.92] },
             Overlay::Box { area: bar.button, color: [0.2, 0.42, 0.75, 1.0] },
-            label(bar.button, if viewer.paused { "再生" } else { "停止" }.into()),
+            label(bar.button, if viewer.paused { "Play" } else { "Pause" }.into()),
             Overlay::Box { area: track(0.0, 1.0, 3.0), color: [0.35, 0.37, 0.4, 1.0] },
             Overlay::Box { area: track(0.0, ratio, 3.0), color: [0.4, 0.68, 1.0, 1.0] },
             label(bar.label, format!("{tick} / {}", self.inputs.len())),
@@ -264,9 +264,9 @@ impl<G: Game> Host<G> {
         let world = self.world();
         let path = world.path(entity).unwrap_or_default();
         let details = describe(world, &path, entity);
-        let origin = world.origin(entity).unwrap_or("実行中に作られたもの");
+        let origin = world.origin(entity).unwrap_or("created at runtime");
         let mut lines =
-            vec![path, origin.to_owned(), format!("位置 {}", details["transform"]["position"])];
+            vec![path, origin.to_owned(), format!("position {}", details["transform"]["position"])];
         if let Some(components) = details["components"].as_object() {
             lines.extend(components.iter().map(|(name, value)| {
                 let line = format!("{name} {value}");

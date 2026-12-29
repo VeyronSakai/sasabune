@@ -388,7 +388,7 @@ impl Renderer {
         self.frame += 1;
         let camera = engine::view::camera(scene.world, scene.size);
         if camera.is_none() {
-            self.warnings.insert("Camera がないので、UI だけを描きました".into());
+            self.warnings.insert("there is no Camera, so only the UI was drawn".into());
         }
         let background =
             scene.world.query::<Camera>().next().map_or([0.0; 3], |(_, camera)| camera.background);
@@ -692,7 +692,8 @@ impl Renderer {
     ) -> wgpu::BindGroup {
         let limit = self.device.limits().max_texture_dimension_2d;
         if width.max(height) > limit {
-            self.warnings.insert(format!("{path}: 画像の一辺が {limit} ピクセルを超えています"));
+            self.warnings
+                .insert(format!("{path}: a side of the image is longer than {limit} pixels"));
             return self.white.clone();
         }
         upload(&self.device, &self.queue, &self.image_layout, &self.sampler, width, height, pixels)

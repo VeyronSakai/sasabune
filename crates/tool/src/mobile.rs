@@ -98,7 +98,7 @@ type Result<T> = std::result::Result<T, String>;
 pub fn build(root: &Path, platform: &str, game: &str, options: &[&str]) -> Result<String> {
     if let Some(unknown) = options.iter().find(|option| !["--release", "--device"].contains(option))
     {
-        return Err(format!("`{unknown}` という指定はありません"));
+        return Err(format!("there is no option `{unknown}`"));
     }
     let dir = project::check_game(root, game)?;
     let settings: Settings = read_json(&dir.join("mobile.json"))?;
@@ -116,7 +116,7 @@ pub fn build(root: &Path, platform: &str, game: &str, options: &[&str]) -> Resul
     match platform {
         "ios" => build.ios(options.contains(&"--device")),
         "android" => build.android(),
-        _ => Err(format!("`{platform}` には出力できません。ios か android を指定してください")),
+        _ => Err(format!("cannot build for `{platform}`. Use ios or android")),
     }
 }
 
@@ -128,23 +128,20 @@ impl Build<'_> {
         };
         let Settings { id, version, ios_team, .. } = &self.settings;
         if !word(id) || !id.contains('.') || !word(version) {
-            return Err("mobile.json の id か version の形が正しくありません".into());
+            return Err("the id or version in mobile.json is malformed".into());
         }
         if ios_team.as_deref().is_some_and(|team| !word(team)) {
-            return Err("mobile.json の ios_team の形が正しくありません".into());
+            return Err("the ios_team in mobile.json is malformed".into());
         }
         let mut names = BTreeSet::new();
         for plugin in &self.plugins {
             let ios = plugin.ios.iter().map(|ios| &ios.class);
             let android = plugin.android.iter().map(|android| &android.class);
             if !ios.chain(android).chain([&plugin.name]).all(|text| word(text)) {
-                return Err(format!(
-                    "{}: 名前かクラスの形が正しくありません",
-                    plugin.dir.display()
-                ));
+                return Err(format!("{}: the name or class is malformed", plugin.dir.display()));
             }
             if !names.insert(&plugin.name) {
-                return Err(format!("`{}` というプラグインが 2 つあります", plugin.name));
+                return Err(format!("two plugins are named `{}`", plugin.name));
             }
         }
         Ok(())
@@ -225,7 +222,7 @@ impl Build<'_> {
 
         if device && self.settings.ios_team.is_none() {
             return Ok(format!(
-                "{} を作りました。実機に入れるには、Xcode で開いて開発チームを選ぶか、mobile.json に ios_team を書いてください。",
+                "Created {}. To install it on a device, open it in Xcode and choose a development team, or set ios_team in mobile.json.",
                 project.display()
             ));
         }
@@ -411,7 +408,7 @@ impl Build<'_> {
         run(command.env("ANDROID_HOME", &sdk))?;
         let result = output.join("app/build/outputs").join(result).display().to_string();
         let note = if self.release {
-            "\n署名は付いていません。公開する前に、自分の鍵で署名してください。"
+            "\nThe app is not signed. Sign it with your own key before publishing."
         } else {
             ""
         };
@@ -502,7 +499,7 @@ fn android_sdk() -> Result<PathBuf> {
         .into_iter()
         .chain(home().map(|home| home.join("Android/Sdk")))
         .find(|path| path.is_dir())
-        .ok_or_else(|| "Android SDK が見つかりません。ANDROID_HOME に場所を指定してください".into())
+        .ok_or_else(|| "Android SDK not found. Set ANDROID_HOME to its location".into())
 }
 
 /// The NDK folder that contains the compiler and other tools.
@@ -512,25 +509,23 @@ fn android_ndk(sdk: &Path) -> Result<PathBuf> {
         entries.filter_map(|entry| Some(entry.ok()?.path())).max()
     };
     let ndk = env::var_os("ANDROID_NDK_HOME").map(PathBuf::from).or_else(newest);
-    let ndk =
-        ndk.ok_or("Android NDK が見つかりません。ANDROID_NDK_HOME に場所を指定してください")?;
+    let ndk = ndk.ok_or("Android NDK not found. Set ANDROID_NDK_HOME to its location")?;
     let hosts = fs::read_dir(ndk.join("toolchains/llvm/prebuilt"))
         .map_err(|error| format!("{}: {error}", ndk.display()))?;
     let host =
         hosts.filter_map(|entry| Some(entry.ok()?.path())).find(|path| path.join("bin").is_dir());
-    host.map(|host| host.join("bin")).ok_or_else(|| "NDK にコンパイラがありません".into())
+    host.map(|host| host.join("bin")).ok_or_else(|| "the NDK has no compiler".into())
 }
 
 fn run(command: &mut Command) -> Result<()> {
     let program = command.get_program().to_string_lossy().into_owned();
-    let output =
-        command.output().map_err(|error| format!("{program} を実行できません: {error}"))?;
+    let output = command.output().map_err(|error| format!("cannot run {program}: {error}"))?;
     if output.status.success() {
         return Ok(());
     }
     let [stdout, stderr] =
         [&output.stdout, &output.stderr].map(|text| String::from_utf8_lossy(text));
-    Err(format!("{program} が失敗しました\n{stdout}{stderr}"))
+    Err(format!("{program} failed\n{stdout}{stderr}"))
 }
 
 fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T> {
@@ -562,7 +557,7 @@ fn copy(from: &Path, to: &Path) -> Result<()> {
         .map_or(Ok(()), fs::create_dir_all)
         .and_then(|()| fs::copy(from, to))
         .map(|_| ())
-        .map_err(|error| format!("{} を写せません: {error}", from.display()))
+        .map_err(|error| format!("cannot copy {}: {error}", from.display()))
 }
 
 fn copy_dir(from: &Path, to: &Path) -> Result<()> {
