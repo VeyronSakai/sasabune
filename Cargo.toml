@@ -1,0 +1,37 @@
+[workspace]
+resolver = "3"
+members = ["crates/app", "crates/engine", "crates/physics", "crates/tool", "games/*"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.90"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+app = { path = "crates/app" }
+engine = { path = "crates/engine" }
+physics = { path = "crates/physics" }
+glam = { version = "0.33", default-features = false, features = ["std", "bytemuck", "libm", "scalar-math", "serde"] }
+libm = "0.2"
+postcard = { version = "1", features = ["use-std"] }
+schemars = "1"
+serde = { version = "1", features = ["derive"] }
+serde_ignored = "0.1"
+serde_json = { version = "1", features = ["float_roundtrip"] }
+serde_path_to_error = "0.1"
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
+
+# 依存ライブラリは滅多に作り直さないので、開発中も最適化する。
+[profile.dev]
+debug = "line-tables-only"
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = false

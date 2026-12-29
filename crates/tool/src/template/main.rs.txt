@@ -1,0 +1,5 @@
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    app::main::<GAME_NAME::Main>(GAME_NAME::ASSETS)
+}

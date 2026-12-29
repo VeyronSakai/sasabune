@@ -1,0 +1,5 @@
+{
+  "name": "ads",
+  "ios": { "class": "FakeAds" },
+  "android": { "class": "fakeads.FakeAds" }
+}

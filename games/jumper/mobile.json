@@ -1,0 +1,9 @@
+{
+  "name": "コインジャンプ",
+  "id": "com.example.jumper",
+  "version": "1.0",
+  "build": 1,
+  "plugins": [
+    "plugins/fake_ads"
+  ]
+}

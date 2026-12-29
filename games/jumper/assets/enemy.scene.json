@@ -1,0 +1,12 @@
+{
+  "params": {"range": {"type": "f32", "default": 1}, "speed": {"type": "f32", "default": 1}},
+  "root": {
+    "name": "Enemy",
+    "components": {
+      "Enemy": {"range": "$range", "speed": "$speed"},
+      "Body2d": {"kind": "kinematic"},
+      "Collider2d": {"shape": {"ball": 0.32}, "sensor": true},
+      "Sprite": {"image": "images/enemy.png", "size": [0.75, 0.75]}
+    }
+  }
+}

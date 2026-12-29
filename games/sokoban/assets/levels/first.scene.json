@@ -1,0 +1,151 @@
+{
+  "root": {
+    "name": "Level",
+    "components": {
+      "Progress": {
+        "solved": false
+      },
+      "Moves": {
+        "count": 0
+      }
+    },
+    "children": [
+      {
+        "name": "Camera",
+        "transform": {
+          "position": [
+            3,
+            2,
+            0
+          ]
+        },
+        "components": {
+          "Camera": {
+            "projection": {
+              "orthographic": {
+                "width": 8,
+                "height": 8
+              }
+            },
+            "background": [
+              0.12,
+              0.13,
+              0.17
+            ]
+          }
+        }
+      },
+      {
+        "name": "WallTop",
+        "scene": "wall.scene.json",
+        "args": {
+          "x": 0,
+          "y": 4,
+          "width": 7
+        }
+      },
+      {
+        "name": "WallBottom",
+        "scene": "wall.scene.json",
+        "args": {
+          "x": 0,
+          "y": 0,
+          "width": 7
+        }
+      },
+      {
+        "name": "WallLeft",
+        "scene": "wall.scene.json",
+        "args": {
+          "x": 0,
+          "y": 0,
+          "height": 5
+        }
+      },
+      {
+        "name": "WallRight",
+        "scene": "wall.scene.json",
+        "args": {
+          "x": 6,
+          "y": 0,
+          "height": 5
+        }
+      },
+      {
+        "name": "GoalRight",
+        "scene": "goal.scene.json",
+        "args": {
+          "x": 5,
+          "y": 2
+        },
+        "transform": {
+          "position": [
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      {
+        "name": "GoalBottom",
+        "scene": "goal.scene.json",
+        "args": {
+          "x": 4,
+          "y": 1
+        },
+        "transform": {
+          "position": [
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      {
+        "name": "CrateLeft",
+        "scene": "crate.scene.json",
+        "args": {
+          "x": 2,
+          "y": 2
+        },
+        "transform": {
+          "position": [
+            0,
+            0,
+            2
+          ]
+        }
+      },
+      {
+        "name": "CrateRight",
+        "scene": "crate.scene.json",
+        "args": {
+          "x": 4,
+          "y": 2
+        },
+        "transform": {
+          "position": [
+            0,
+            0,
+            2
+          ]
+        }
+      },
+      {
+        "name": "Player",
+        "scene": "player.scene.json",
+        "args": {
+          "x": 1,
+          "y": 2
+        },
+        "transform": {
+          "position": [
+            0,
+            0,
+            3
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,70 @@
+use glam::{EulerRot, Mat4, Quat, Vec3};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+/// 親から見た位置、回転、拡大率。右手系で Y が上、-Z が前、1 単位は 1 メートル。
+/// 2D は XY 平面に置き、Z が大きいものを手前に描く。
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct Transform {
+    pub position: Vec3,
+    pub rotation: Quat,
+    pub scale: Vec3,
+}
+
+impl Transform {
+    pub const IDENTITY: Self =
+        Self { position: Vec3::ZERO, rotation: Quat::IDENTITY, scale: Vec3::ONE };
+
+    pub fn to_matrix(&self) -> Mat4 {
+        Mat4::from_scale_rotation_translation(self.scale, self.rotation, self.position)
+    }
+}
+
+impl Default for Transform {
+    fn default() -> Self {
+        Self::IDENTITY
+    }
+}
+
+/// シーンのファイルでの書き方。回転は度数で、Y、X、Z の順に掛ける。
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub(crate) struct TransformSource {
+    position: [f32; 3],
+    rotation: [f32; 3],
+    scale: [f32; 3],
+}
+
+impl Default for TransformSource {
+    fn default() -> Self {
+        Self { position: [0.0; 3], rotation: [0.0; 3], scale: [1.0; 3] }
+    }
+}
+
+impl TransformSource {
+    /// f32 に収まらない値は無限大として読まれるので、ここで断る。
+    pub fn build(&self) -> Result<Transform, &'static str> {
+        let values = [self.position, self.rotation, self.scale];
+        if !values.iter().flatten().all(|value| value.is_finite()) {
+            return Err("f32 で表せる範囲を超えています");
+        }
+        let [x, y, z] = self.rotation.map(f32::to_radians);
+        Ok(Transform {
+            position: self.position.into(),
+            rotation: Quat::from_euler(EulerRot::YXZ, y, x, z),
+            scale: self.scale.into(),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn y_に_90_度回すと前が_x_の負の向きになる() {
+        let source = TransformSource { rotation: [0.0, 90.0, 0.0], ..Default::default() };
+        let front = source.build().unwrap().rotation * Vec3::NEG_Z;
+        assert!(front.abs_diff_eq(Vec3::NEG_X, 1e-6), "{front}");
+    }
+}

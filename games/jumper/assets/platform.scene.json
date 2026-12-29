@@ -1,0 +1,10 @@
+{
+  "params": {"width": {"type": "f32", "default": 2}, "height": {"type": "f32", "default": 0.5}},
+  "root": {
+    "name": "Platform",
+    "components": {
+      "Collider2d": {"shape": {"box": ["$width", "$height"]}, "friction": 0},
+      "Sprite": {"size": ["$width", "$height"], "color": [0.36, 0.62, 0.45, 1]}
+    }
+  }
+}

@@ -1,0 +1,625 @@
+//! iOS と Android への出力。`target/mobile/<ゲーム>/` に Xcode と Gradle のプロジェクトを作ってビルドする。
+//!
+//! プロジェクトは毎回作り直すので、設定は `games/<ゲーム>/mobile.json` と `plugins/` に書く。
+
+use std::collections::BTreeSet;
+use std::env;
+use std::ffi::OsString;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use serde::Deserialize;
+use serde_json::{Map, Value, json};
+
+use crate::project;
+
+const ANDROID_MIN_SDK: u32 = 28;
+const ANDROID_SDK: u32 = 36;
+const IOS_MIN: &str = "15.0";
+
+/// `games/<ゲーム>/mobile.json` の内容。
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Settings {
+    /// ホーム画面に出る名前。
+    name: String,
+    /// ストアでアプリを見分ける名前。例: `com.example.game`
+    id: String,
+    version: String,
+    build: u32,
+    #[serde(default)]
+    landscape: bool,
+    /// 1024x1024 の PNG。ゲームのフォルダからのパス。
+    icon: Option<String>,
+    /// Apple の開発チームの ID。実機に入れるときに要る。
+    ios_team: Option<String>,
+    /// エンジンのフォルダから見た、プラグインのフォルダ。
+    #[serde(default)]
+    plugins: Vec<String>,
+    /// `Info.plist` に足す項目。
+    #[serde(default)]
+    ios_info: Map<String, Value>,
+    /// `AndroidManifest.xml` に足す `meta-data`。
+    #[serde(default)]
+    android_meta_data: Map<String, Value>,
+}
+
+/// `plugins/<名前>/plugin.json` の内容。
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Plugin {
+    /// `World::call_native` に渡す名前。
+    name: String,
+    ios: Option<IosPlugin>,
+    android: Option<AndroidPlugin>,
+    #[serde(skip)]
+    dir: PathBuf,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IosPlugin {
+    class: String,
+    #[serde(default)]
+    packages: Vec<SwiftPackage>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SwiftPackage {
+    url: String,
+    version: String,
+    products: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AndroidPlugin {
+    class: String,
+    /// `group:name:version` の形。
+    #[serde(default)]
+    dependencies: Vec<String>,
+}
+
+struct Build<'a> {
+    root: &'a Path,
+    game: &'a str,
+    dir: PathBuf,
+    settings: Settings,
+    plugins: Vec<Plugin>,
+    release: bool,
+}
+
+type Result<T> = std::result::Result<T, String>;
+
+pub fn build(root: &Path, platform: &str, game: &str, options: &[&str]) -> Result<String> {
+    if let Some(unknown) = options.iter().find(|option| !["--release", "--device"].contains(option))
+    {
+        return Err(format!("`{unknown}` という指定はありません"));
+    }
+    let dir = project::check_game(root, game)?;
+    let settings: Settings = read_json(&dir.join("mobile.json"))?;
+    let plugins = settings
+        .plugins
+        .iter()
+        .map(|path| {
+            let dir = root.join(path);
+            Ok(Plugin { dir: dir.clone(), ..read_json(&dir.join("plugin.json"))? })
+        })
+        .collect::<Result<_>>()?;
+    let release = options.contains(&"--release");
+    let build = Build { root, game, dir, settings, plugins, release };
+    build.check_settings()?;
+    match platform {
+        "ios" => build.ios(options.contains(&"--device")),
+        "android" => build.android(),
+        _ => Err(format!("`{platform}` には出力できません。ios か android を指定してください")),
+    }
+}
+
+impl Build<'_> {
+    /// 生成するファイルにそのまま書くものは、形を確かめておく。
+    fn check_settings(&self) -> Result<()> {
+        let word = |text: &str| {
+            !text.is_empty() && text.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
+        };
+        let Settings { id, version, ios_team, .. } = &self.settings;
+        if !word(id) || !id.contains('.') || !word(version) {
+            return Err("mobile.json の id か version の形が正しくありません".into());
+        }
+        if ios_team.as_deref().is_some_and(|team| !word(team)) {
+            return Err("mobile.json の ios_team の形が正しくありません".into());
+        }
+        let mut names = BTreeSet::new();
+        for plugin in &self.plugins {
+            let ios = plugin.ios.iter().map(|ios| &ios.class);
+            let android = plugin.android.iter().map(|android| &android.class);
+            if !ios.chain(android).chain([&plugin.name]).all(|text| word(text)) {
+                return Err(format!(
+                    "{}: 名前かクラスの形が正しくありません",
+                    plugin.dir.display()
+                ));
+            }
+            if !names.insert(&plugin.name) {
+                return Err(format!("`{}` というプラグインが 2 つあります", plugin.name));
+            }
+        }
+        Ok(())
+    }
+
+    fn output(&self, platform: &str) -> Result<PathBuf> {
+        let output = self.root.join("target/mobile").join(self.game).join(platform);
+        fs::create_dir_all(&output).map_err(|error| error.to_string())?;
+        Ok(output)
+    }
+
+    /// ゲームのライブラリを作り、できたファイルの場所を返す。
+    fn cargo(
+        &self,
+        target: &str,
+        kind: &str,
+        args: &[&str],
+        env: &[(String, OsString)],
+    ) -> Result<PathBuf> {
+        let work = self.root.join("target/mobile/cargo");
+        let mut command = Command::new("cargo");
+        command.current_dir(self.root).envs(env.iter().cloned());
+        command.args(["rustc", "--quiet", "--package", self.game, "--lib"]);
+        command.args(["--crate-type", kind, "--target", target, "--target-dir"]).arg(&work);
+        if self.release {
+            command.arg("--release");
+        }
+        command.arg("--").args(args);
+        run(&mut command)?;
+        let extension = if kind == "staticlib" { "a" } else { "so" };
+        let profile = if self.release { "release" } else { "debug" };
+        Ok(work.join(target).join(profile).join(format!("lib{}.{extension}", self.game)))
+    }
+
+    fn icon(&self) -> Option<PathBuf> {
+        self.settings.icon.as_ref().map(|icon| self.dir.join(icon))
+    }
+
+    fn ios(&self, device: bool) -> Result<String> {
+        let (target, platform) = if device {
+            ("aarch64-apple-ios", "iphoneos")
+        } else {
+            ("aarch64-apple-ios-sim", "iphonesimulator")
+        };
+        let library = self.cargo(target, "staticlib", &[], &[])?;
+        let output = self.output("ios")?;
+        fresh(&output.join("Sources"))?;
+        fresh(&output.join("assets"))?;
+        copy(&library, &output.join("lib").join(platform).join("libgame.a"))?;
+        copy_dir(&self.dir.join("assets"), &output.join("assets"))?;
+        write(&output.join("Sources/main.swift"), include_str!("template/ios/main.swift"))?;
+        write(&output.join("engine.h"), include_str!("template/ios/engine.h"))?;
+
+        let plugins: Vec<(&Plugin, &IosPlugin)> =
+            self.plugins.iter().filter_map(|plugin| Some((plugin, plugin.ios.as_ref()?))).collect();
+        let mut entries = String::new();
+        for (plugin, ios) in &plugins {
+            copy_dir(&plugin.dir.join("ios"), &output.join("Sources").join(&plugin.name))?;
+            entries += &format!("        {:?}: {}(),\n", plugin.name, ios.class);
+        }
+        let entries = if entries.is_empty() { "        :\n".into() } else { entries };
+        let swift =
+            format!("func makePlugins() -> [String: EnginePlugin] {{\n    [\n{entries}    ]\n}}\n");
+        write(&output.join("Sources/Plugins.swift"), &swift)?;
+        if let Some(icon) = self.icon() {
+            let catalog = output.join("Sources/Assets.xcassets");
+            copy(&icon, &catalog.join("AppIcon.appiconset/icon.png"))?;
+            let image = json!({ "filename": "icon.png", "idiom": "universal", "platform": "ios", "size": "1024x1024" });
+            let info = json!({ "author": "xcode", "version": 1 });
+            let contents = json!({ "images": [image], "info": info }).to_string();
+            write(&catalog.join("AppIcon.appiconset/Contents.json"), &contents)?;
+            write(&catalog.join("Contents.json"), &json!({ "info": info }).to_string())?;
+        }
+        write(&output.join("Info.plist"), &self.info_plist())?;
+        let packages = plugins.iter().flat_map(|(_, ios)| &ios.packages);
+        let project = output.join("App.xcodeproj");
+        write(&project.join("project.pbxproj"), &self.xcode_project(packages))?;
+
+        if device && self.settings.ios_team.is_none() {
+            return Ok(format!(
+                "{} を作りました。実機に入れるには、Xcode で開いて開発チームを選ぶか、mobile.json に ios_team を書いてください。",
+                project.display()
+            ));
+        }
+        let configuration = if self.release { "Release" } else { "Debug" };
+        let mut command = Command::new("xcodebuild");
+        command.arg("-project").arg(&project).args(["-scheme", "App", "-quiet"]);
+        command.args(["-configuration", configuration, "-sdk", platform, "-derivedDataPath"]);
+        command.arg(output.join("build")).arg("build");
+        // macOS 用の部品も作る cargo とは、使う Xcode を分けられるようにする。
+        if let Some(xcode) = env::var_os("IOS_DEVELOPER_DIR") {
+            command.env("DEVELOPER_DIR", xcode);
+        }
+        run(&mut command)?;
+        let app = output.join(format!("build/Build/Products/{configuration}-{platform}/App.app"));
+        Ok(app.display().to_string())
+    }
+
+    fn info_plist(&self) -> String {
+        let orientations = if self.settings.landscape {
+            json!(["UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"])
+        } else {
+            json!(["UIInterfaceOrientationPortrait"])
+        };
+        let mut info = json!({
+            "CFBundleDevelopmentRegion": "ja",
+            "CFBundleDisplayName": self.settings.name,
+            "CFBundleExecutable": "$(EXECUTABLE_NAME)",
+            "CFBundleIdentifier": "$(PRODUCT_BUNDLE_IDENTIFIER)",
+            "CFBundleInfoDictionaryVersion": "6.0",
+            "CFBundleName": self.settings.name,
+            "CFBundlePackageType": "APPL",
+            "CFBundleShortVersionString": self.settings.version,
+            "CFBundleVersion": self.settings.build.to_string(),
+            "LSRequiresIPhoneOS": true,
+            "UILaunchScreen": {},
+            "UIRequiresFullScreen": true,
+            "UIStatusBarHidden": true,
+            "UIViewControllerBasedStatusBarAppearance": false,
+            "UISupportedInterfaceOrientations": orientations,
+        });
+        if let Some(info) = info.as_object_mut() {
+            info.extend(self.settings.ios_info.clone());
+        }
+        format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \
+             \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">{}</plist>\n",
+            plist(&info)
+        )
+    }
+
+    fn xcode_project<'a>(&self, packages: impl Iterator<Item = &'a SwiftPackage>) -> String {
+        let [mut references, mut products, mut files, mut objects] = [const { String::new() }; 4];
+        for (index, package) in packages.enumerate() {
+            let reference = format!("B{index:07}0000000000000000");
+            references += &format!("{reference}, ");
+            objects += &format!(
+                "{reference} = {{isa = XCRemoteSwiftPackageReference; repositoryURL = {:?}; \
+                 requirement = {{kind = exactVersion; version = {:?}; }}; }};\n",
+                package.url, package.version
+            );
+            for (at, product) in package.products.iter().enumerate() {
+                let [dependency, file] =
+                    ['C', 'D'].map(|kind| format!("{kind}{index:07}{at:08}00000000"));
+                products += &format!("{dependency}, ");
+                files += &format!("{file}, ");
+                objects += &format!(
+                    "{dependency} = {{isa = XCSwiftPackageProductDependency; package = {reference}; productName = {product:?}; }};\n\
+                     {file} = {{isa = PBXBuildFile; productRef = {dependency}; }};\n"
+                );
+            }
+        }
+        // `native-static-libs` が挙げるもの。
+        let frameworks = [
+            "AudioToolbox",
+            "AVFAudio",
+            "CoreAudio",
+            "CoreFoundation",
+            "CoreGraphics",
+            "Foundation",
+            "Metal",
+            "QuartzCore",
+            "UIKit",
+        ];
+        let frameworks = frameworks.map(|name| format!("\"-framework\", {name}, ")).concat();
+        let team = self.settings.ios_team.as_deref().unwrap_or("\"\"");
+        let icon = if self.settings.icon.is_some() { "AppIcon" } else { "\"\"" };
+        let settings = format!(
+            "ASSETCATALOG_COMPILER_APPICON_NAME = {icon}; CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = {team}; \
+             INFOPLIST_FILE = Info.plist; IPHONEOS_DEPLOYMENT_TARGET = {IOS_MIN}; ARCHS = arm64; \
+             PRODUCT_BUNDLE_IDENTIFIER = {id}; PRODUCT_NAME = \"$(TARGET_NAME)\"; SDKROOT = iphoneos; \
+             SWIFT_OBJC_BRIDGING_HEADER = engine.h; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = \"1,2\"; \
+             ENABLE_USER_SCRIPT_SANDBOXING = YES; LD_RUNPATH_SEARCH_PATHS = \"$(inherited) @executable_path/Frameworks\"; \
+             OTHER_LDFLAGS = (\"$(inherited)\", \"$(PROJECT_DIR)/lib/$(PLATFORM_NAME)/libgame.a\", {frameworks}\"-liconv\", \"-lobjc\", ); ",
+            id = quote(&self.settings.id),
+        );
+        include_str!("template/ios/project.pbxproj")
+            .replace("PACKAGE_REFERENCES", &format!("packageReferences = ({references}); "))
+            .replace("PACKAGE_PRODUCTS", &format!("packageProductDependencies = ({products}); "))
+            .replace("PACKAGE_BUILD_FILES", &files)
+            .replace("PACKAGE_OBJECTS", &objects)
+            .replace("TARGET_SETTINGS", &settings)
+    }
+
+    fn android(&self) -> Result<String> {
+        let sdk = android_sdk()?;
+        let tools = android_ndk(&sdk)?;
+        let clang = format!("aarch64-linux-android{ANDROID_MIN_SDK}-clang");
+        let env = [
+            ("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", clang.clone()),
+            ("CC_aarch64_linux_android", clang.clone()),
+            ("CXX_aarch64_linux_android", clang + "++"),
+            ("AR_aarch64_linux_android", "llvm-ar".into()),
+        ]
+        .map(|(name, tool)| (name.to_owned(), tools.join(tool).into_os_string()));
+        // Google Play は 16 KB 単位のメモリに対応していることを求める。
+        let library = self.cargo(
+            "aarch64-linux-android",
+            "cdylib",
+            &["-Clink-arg=-Wl,-z,max-page-size=16384"],
+            &env,
+        )?;
+
+        let output = self.output("android")?;
+        let main = output.join("app/src/main");
+        fresh(&main)?;
+        let packed = main.join("jniLibs/arm64-v8a/libgame.so");
+        copy(&library, &packed)?;
+        run(Command::new(tools.join("llvm-strip")).arg("--strip-debug").arg(&packed))?;
+        copy_dir(&self.dir.join("assets"), &main.join("assets/game"))?;
+        let mut files = Vec::new();
+        list(&main.join("assets/game"), "", &mut files)?;
+        write(&main.join("assets/files.json"), &json!(files).to_string())?;
+
+        let java = main.join("java");
+        write(
+            &java.join("engine/MainActivity.java"),
+            include_str!("template/android/MainActivity.java"),
+        )?;
+        write(&java.join("engine/Plugin.java"), include_str!("template/android/Plugin.java"))?;
+        let (mut entries, mut dependencies) = (String::new(), String::new());
+        for plugin in &self.plugins {
+            let Some(android) = &plugin.android else { continue };
+            let package = android.class.rsplit_once('.').map_or("", |(package, _)| package);
+            copy_dir(&plugin.dir.join("android"), &java.join(package.replace('.', "/")))?;
+            entries +=
+                &format!("        plugins.put({:?}, new {}());\n", plugin.name, android.class);
+            for dependency in &android.dependencies {
+                dependencies += &format!("    implementation({dependency:?})\n");
+            }
+        }
+        let plugins = format!(
+            "package engine;\n\nimport java.util.LinkedHashMap;\nimport java.util.Map;\n\n\
+             final class Plugins {{\n    static Map<String, Plugin> create() {{\n        \
+             Map<String, Plugin> plugins = new LinkedHashMap<>();\n{entries}        return plugins;\n    }}\n}}\n"
+        );
+        write(&java.join("engine/Plugins.java"), &plugins)?;
+        if let Some(icon) = self.icon() {
+            copy(&icon, &main.join("res/mipmap-xxxhdpi/ic_launcher.png"))?;
+        }
+        write(&main.join("AndroidManifest.xml"), &self.android_manifest())?;
+        write(&output.join("app/build.gradle.kts"), &self.gradle_app(&dependencies))?;
+        write(
+            &output.join("settings.gradle.kts"),
+            include_str!("template/android/settings.gradle.kts"),
+        )?;
+        write(&output.join("gradle.properties"), "android.useAndroidX=true\n")?;
+
+        let (task, result) = if self.release {
+            ("bundleRelease", "bundle/release/app-release.aab")
+        } else {
+            ("assembleDebug", "apk/debug/app-debug.apk")
+        };
+        let gradle = env::var_os("GRADLE").unwrap_or_else(|| "gradle".into());
+        let mut command = Command::new(gradle);
+        command.arg("--project-dir").arg(&output).args(["--quiet", "--no-daemon", task]);
+        run(command.env("ANDROID_HOME", &sdk))?;
+        let result = output.join("app/build/outputs").join(result).display().to_string();
+        let note = if self.release {
+            "\n署名は付いていません。公開する前に、自分の鍵で署名してください。"
+        } else {
+            ""
+        };
+        Ok(result + note)
+    }
+
+    fn android_manifest(&self) -> String {
+        let orientation = if self.settings.landscape { "sensorLandscape" } else { "portrait" };
+        let icon =
+            if self.settings.icon.is_some() { "android:icon=\"@mipmap/ic_launcher\"" } else { "" };
+        let meta_data = |(name, value): (&str, &str)| {
+            format!(
+                "<meta-data android:name=\"{}\" android:value=\"{}\" />\n            ",
+                escape(name),
+                escape(value)
+            )
+        };
+        let extra: String = self
+            .settings
+            .android_meta_data
+            .iter()
+            .map(|(name, value)| {
+                let text = value.as_str().map_or_else(|| value.to_string(), str::to_owned);
+                meta_data((name, &text))
+            })
+            .collect();
+        format!(
+            r#"<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+    <application android:label="{name}" {icon} android:hasCode="true"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+            {extra}<activity android:name="engine.MainActivity" android:exported="true"
+            android:launchMode="singleTask" android:screenOrientation="{orientation}"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|locale|layoutDirection|fontScale">
+            <meta-data android:name="android.app.lib_name" android:value="game" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+"#,
+            name = escape(&self.settings.name),
+        )
+    }
+
+    fn gradle_app(&self, dependencies: &str) -> String {
+        let Settings { id, version, build, .. } = &self.settings;
+        format!(
+            r#"plugins {{
+    id("com.android.application")
+}}
+
+android {{
+    namespace = "{id}"
+    compileSdk = {ANDROID_SDK}
+    defaultConfig {{
+        applicationId = "{id}"
+        minSdk = {ANDROID_MIN_SDK}
+        targetSdk = {ANDROID_SDK}
+        versionCode = {build}
+        versionName = "{version}"
+    }}
+    compileOptions {{
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }}
+    // シーンの名前は `.` や `_` で始まることもある。
+    androidResources {{
+        ignoreAssetsPattern = ""
+    }}
+}}
+
+dependencies {{
+{dependencies}}}
+"#
+        )
+    }
+}
+
+fn android_sdk() -> Result<PathBuf> {
+    let home = || env::var_os("HOME").map(PathBuf::from);
+    env::var_os("ANDROID_HOME")
+        .map(PathBuf::from)
+        .or_else(|| home().map(|home| home.join("Library/Android/sdk")))
+        .into_iter()
+        .chain(home().map(|home| home.join("Android/Sdk")))
+        .find(|path| path.is_dir())
+        .ok_or_else(|| "Android SDK が見つかりません。ANDROID_HOME に場所を指定してください".into())
+}
+
+/// NDK の、コンパイラなどが入ったフォルダ。
+fn android_ndk(sdk: &Path) -> Result<PathBuf> {
+    let newest = || {
+        let entries = fs::read_dir(sdk.join("ndk")).ok()?;
+        entries.filter_map(|entry| Some(entry.ok()?.path())).max()
+    };
+    let ndk = env::var_os("ANDROID_NDK_HOME").map(PathBuf::from).or_else(newest);
+    let ndk =
+        ndk.ok_or("Android NDK が見つかりません。ANDROID_NDK_HOME に場所を指定してください")?;
+    let hosts = fs::read_dir(ndk.join("toolchains/llvm/prebuilt"))
+        .map_err(|error| format!("{}: {error}", ndk.display()))?;
+    let host =
+        hosts.filter_map(|entry| Some(entry.ok()?.path())).find(|path| path.join("bin").is_dir());
+    host.map(|host| host.join("bin")).ok_or_else(|| "NDK にコンパイラがありません".into())
+}
+
+fn run(command: &mut Command) -> Result<()> {
+    let program = command.get_program().to_string_lossy().into_owned();
+    let output =
+        command.output().map_err(|error| format!("{program} を実行できません: {error}"))?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let [stdout, stderr] =
+        [&output.stdout, &output.stderr].map(|text| String::from_utf8_lossy(text));
+    Err(format!("{program} が失敗しました\n{stdout}{stderr}"))
+}
+
+fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T> {
+    let text = fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
+    serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))
+}
+
+/// 生成したものを置くフォルダを空にする。
+fn fresh(dir: &Path) -> Result<()> {
+    if dir.exists() {
+        fs::remove_dir_all(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
+    }
+    fs::create_dir_all(dir).map_err(|error| format!("{}: {error}", dir.display()))
+}
+
+/// 内容が同じなら書かない。書くと、変わっていないものまでビルドし直される。
+fn write(path: &Path, text: &str) -> Result<()> {
+    if fs::read_to_string(path).is_ok_and(|current| current == text) {
+        return Ok(());
+    }
+    path.parent()
+        .map_or(Ok(()), fs::create_dir_all)
+        .and_then(|()| fs::write(path, text))
+        .map_err(|error| format!("{}: {error}", path.display()))
+}
+
+fn copy(from: &Path, to: &Path) -> Result<()> {
+    to.parent()
+        .map_or(Ok(()), fs::create_dir_all)
+        .and_then(|()| fs::copy(from, to))
+        .map(|_| ())
+        .map_err(|error| format!("{} を写せません: {error}", from.display()))
+}
+
+fn copy_dir(from: &Path, to: &Path) -> Result<()> {
+    let mut files = Vec::new();
+    list(from, "", &mut files)?;
+    files.iter().try_for_each(|file| copy(&from.join(file), &to.join(file)))
+}
+
+/// `Assets::open` と同じく、`.` で始まるものは除く。
+fn list(dir: &Path, prefix: &str, files: &mut Vec<String>) -> Result<()> {
+    let fail = |error: std::io::Error| format!("{}: {error}", dir.display());
+    for entry in fs::read_dir(dir).map_err(fail)? {
+        let entry = entry.map_err(fail)?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.starts_with('.') {
+            continue;
+        }
+        let path = format!("{prefix}{name}");
+        if entry.file_type().map_err(fail)?.is_dir() {
+            list(&entry.path(), &format!("{path}/"), files)?;
+        } else {
+            files.push(path);
+        }
+    }
+    files.sort();
+    Ok(())
+}
+
+fn quote(text: &str) -> String {
+    format!("\"{text}\"")
+}
+
+fn escape(text: &str) -> String {
+    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+fn plist(value: &Value) -> String {
+    match value {
+        Value::Null => String::new(),
+        Value::Bool(value) => format!("<{value}/>"),
+        Value::Number(value) if value.is_f64() => format!("<real>{value}</real>"),
+        Value::Number(value) => format!("<integer>{value}</integer>"),
+        Value::String(value) => format!("<string>{}</string>", escape(value)),
+        Value::Array(values) => {
+            format!("<array>{}</array>", values.iter().map(plist).collect::<String>())
+        }
+        Value::Object(values) => {
+            let item = |(key, value): (&String, &Value)| {
+                format!("<key>{}</key>{}", escape(key), plist(value))
+            };
+            format!("<dict>{}</dict>", values.iter().map(item).collect::<String>())
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn 名前の記号を_xml_に合わせて書く() {
+        let value = json!({ "a": "<A & \"B\">", "b": [true, 1, 0.5] });
+        assert_eq!(
+            plist(&value),
+            "<dict><key>a</key><string>&lt;A &amp; &quot;B&quot;&gt;</string>\
+             <key>b</key><array><true/><integer>1</integer><real>0.5</real></array></dict>"
+        );
+    }
+}

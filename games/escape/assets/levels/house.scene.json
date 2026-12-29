@@ -1,0 +1,36 @@
+{
+  "root": {
+    "name": "House",
+    "components": {
+      "Bag": {
+        "keys": 1
+      }
+    },
+    "children": [
+      {
+        "name": "Storage",
+        "scene": "door.scene.json",
+        "args": {
+          "number": 1,
+          "keys": 1
+        }
+      },
+      {
+        "name": "Study",
+        "scene": "door.scene.json",
+        "args": {
+          "number": 2,
+          "keys": 1
+        }
+      },
+      {
+        "name": "Entrance",
+        "scene": "door.scene.json",
+        "args": {
+          "number": 3,
+          "exit": true
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "params": {
+    "x": {
+      "type": "i32",
+      "default": 0
+    },
+    "y": {
+      "type": "i32",
+      "default": 0
+    },
+    "width": {
+      "type": "i32",
+      "default": 1
+    },
+    "height": {
+      "type": "i32",
+      "default": 1
+    }
+  },
+  "root": {
+    "name": "Wall",
+    "components": {
+      "Grid": {
+        "x": "$x",
+        "y": "$y"
+      },
+      "Wall": {
+        "width": "$width",
+        "height": "$height"
+      }
+    }
+  }
+}

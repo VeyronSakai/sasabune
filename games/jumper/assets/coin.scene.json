@@ -1,0 +1,11 @@
+{
+  "params": {"score": {"type": "u32", "default": 100}},
+  "root": {
+    "name": "Coin",
+    "components": {
+      "Coin": {"score": "$score"},
+      "Collider2d": {"shape": {"ball": 0.3}, "sensor": true},
+      "Sprite": {"image": "images/coin.png", "size": [0.6, 0.6]}
+    }
+  }
+}

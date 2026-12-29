@@ -1,0 +1,15 @@
+[package]
+name = "physics"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+engine.workspace = true
+rapier2d = { version = "0.36", default-features = false, features = ["std", "dim2", "f32", "enhanced-determinism", "serde-serialize"] }
+rapier3d = { version = "0.36", default-features = false, features = ["std", "dim3", "f32", "enhanced-determinism", "serde-serialize"] }
+
+[lints]
+workspace = true

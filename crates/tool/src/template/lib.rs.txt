@@ -1,0 +1,57 @@
+use engine::schemars::{self, JsonSchema};
+use engine::serde::{Deserialize, Serialize};
+use engine::{Component, Entity, Frame, Game, Key, Registry, System, World};
+
+pub const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets");
+
+pub struct Main;
+
+app::mobile!(Main);
+
+impl Game for Main {
+    const NAME: &'static str = "GAME_NAME";
+    const START_SCENE: &'static str = "main.scene.json";
+    type Input = Input;
+
+    fn register(registry: &mut Registry) {
+        registry.component::<Player>();
+    }
+
+    fn systems() -> Vec<System<Input>> {
+        vec![System { name: "move_player", run: move_player }]
+    }
+
+    fn input(frame: &Frame) -> Input {
+        let axis = |minus, plus| i8::from(frame.held(plus)) - i8::from(frame.held(minus));
+        Input { x: axis(Key::Left, Key::Right), y: axis(Key::Down, Key::Up) }
+    }
+}
+
+/// 1 回分の入力。記録と再生に使うので、これだけでゲームが進むようにする。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "engine::serde", default)]
+pub struct Input {
+    pub x: i8,
+    pub y: i8,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "engine::serde")]
+pub struct Player {
+    /// 1 回に進む距離。
+    pub speed: f32,
+}
+
+impl Component for Player {
+    const NAME: &'static str = "Player";
+}
+
+fn move_player(world: &mut World, input: &Input) {
+    let players: Vec<(Entity, f32)> = world.query::<Player>().map(|(e, p)| (e, p.speed)).collect();
+    for (entity, speed) in players {
+        if let Some(transform) = world.transform_mut(entity) {
+            transform.position.x += f32::from(input.x) * speed;
+            transform.position.y += f32::from(input.y) * speed;
+        }
+    }
+}

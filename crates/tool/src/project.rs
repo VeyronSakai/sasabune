@@ -1,0 +1,59 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+
+/// ワークスペースの一番上のフォルダ。
+pub fn root() -> Result<PathBuf, String> {
+    let current = std::env::current_dir().map_err(|error| error.to_string())?;
+    current
+        .ancestors()
+        .find(|dir| dir.join("crates/engine").is_dir() && dir.join("games").is_dir())
+        .map(Path::to_path_buf)
+        .ok_or_else(|| "エンジンのフォルダの中で実行してください".into())
+}
+
+/// パッケージ名として使えて、フォルダの外を指さない名前か。
+pub fn check_name(name: &str) -> Result<(), String> {
+    let mut chars = name.chars();
+    let valid = chars.next().is_some_and(|c| c.is_ascii_lowercase())
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+    if valid {
+        Ok(())
+    } else {
+        Err(format!("`{name}` は使えません。英小文字、数字、`_` で付けてください"))
+    }
+}
+
+pub fn check_game(root: &Path, name: &str) -> Result<PathBuf, String> {
+    check_name(name)?;
+    let dir = root.join("games").join(name);
+    if dir.join("Cargo.toml").is_file() {
+        Ok(dir)
+    } else {
+        Err(format!("games/{name} というゲームはありません"))
+    }
+}
+
+pub fn create(root: &Path, name: &str) -> Result<String, String> {
+    check_name(name)?;
+    let dir = root.join("games").join(name);
+    if dir.exists() {
+        return Err(format!("games/{name} はすでにあります"));
+    }
+    let files = [
+        ("Cargo.toml", include_str!("template/Cargo.toml.txt")),
+        ("src/main.rs", include_str!("template/main.rs.txt")),
+        ("src/lib.rs", include_str!("template/lib.rs.txt")),
+        ("tests/play.rs", include_str!("template/play.rs.txt")),
+        ("mobile.json", include_str!("template/mobile.json")),
+        ("assets/main.scene.json", include_str!("template/main.scene.json")),
+    ];
+    let mut message = format!("games/{name} を作りました。書き方は docs/guide.md にあります。");
+    for (path, text) in files {
+        let file = dir.join(path);
+        let parent = file.parent().ok_or("置き場所がありません")?;
+        fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+        fs::write(&file, text.replace("GAME_NAME", name)).map_err(|error| error.to_string())?;
+        message += &format!("\n  games/{name}/{path}");
+    }
+    Ok(message)
+}

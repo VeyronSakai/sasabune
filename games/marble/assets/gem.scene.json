@@ -1,0 +1,56 @@
+{
+  "params": {
+    "red": {
+      "type": "f32",
+      "default": 1
+    },
+    "green": {
+      "type": "f32",
+      "default": 0.25
+    },
+    "blue": {
+      "type": "f32",
+      "default": 0.45
+    }
+  },
+  "root": {
+    "name": "Gem",
+    "components": {
+      "Gem": {},
+      "Collider3d": {
+        "shape": {
+          "ball": 0.45
+        },
+        "sensor": true
+      }
+    },
+    "children": [
+      {
+        "name": "Stone",
+        "transform": {
+          "rotation": [
+            45,
+            0,
+            35
+          ]
+        },
+        "components": {
+          "Mesh": {
+            "shape": "box",
+            "size": [
+              0.5,
+              0.5,
+              0.5
+            ],
+            "color": [
+              "$red",
+              "$green",
+              "$blue",
+              1
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,193 @@
+{
+  "root": {
+    "name": "Ball",
+    "components": {
+      "Ball": {
+        "max_speed": 6,
+        "acceleration": 14,
+        "brake": 5
+      },
+      "Mesh": {
+        "shape": "sphere",
+        "size": [
+          0.8,
+          0.8,
+          0.8
+        ],
+        "color": [
+          0.3,
+          0.55,
+          1,
+          1
+        ]
+      },
+      "Body3d": {
+        "kind": "dynamic"
+      },
+      "Collider3d": {
+        "shape": {
+          "ball": 0.4
+        },
+        "friction": 0.8
+      }
+    },
+    "children": [
+      {
+        "name": "Top",
+        "transform": {
+          "position": [
+            0,
+            0.36,
+            0
+          ]
+        },
+        "components": {
+          "Mesh": {
+            "shape": "sphere",
+            "size": [
+              0.22,
+              0.22,
+              0.22
+            ],
+            "color": [
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      },
+      {
+        "name": "Bottom",
+        "transform": {
+          "position": [
+            0,
+            -0.36,
+            0
+          ]
+        },
+        "components": {
+          "Mesh": {
+            "shape": "sphere",
+            "size": [
+              0.22,
+              0.22,
+              0.22
+            ],
+            "color": [
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      },
+      {
+        "name": "Left",
+        "transform": {
+          "position": [
+            -0.36,
+            0,
+            0
+          ]
+        },
+        "components": {
+          "Mesh": {
+            "shape": "sphere",
+            "size": [
+              0.22,
+              0.22,
+              0.22
+            ],
+            "color": [
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      },
+      {
+        "name": "Right",
+        "transform": {
+          "position": [
+            0.36,
+            0,
+            0
+          ]
+        },
+        "components": {
+          "Mesh": {
+            "shape": "sphere",
+            "size": [
+              0.22,
+              0.22,
+              0.22
+            ],
+            "color": [
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      },
+      {
+        "name": "Front",
+        "transform": {
+          "position": [
+            0,
+            0,
+            0.36
+          ]
+        },
+        "components": {
+          "Mesh": {
+            "shape": "sphere",
+            "size": [
+              0.22,
+              0.22,
+              0.22
+            ],
+            "color": [
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      },
+      {
+        "name": "Back",
+        "transform": {
+          "position": [
+            0,
+            0,
+            -0.36
+          ]
+        },
+        "components": {
+          "Mesh": {
+            "shape": "sphere",
+            "size": [
+              0.22,
+              0.22,
+              0.22
+            ],
+            "color": [
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

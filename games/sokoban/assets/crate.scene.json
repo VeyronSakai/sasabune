@@ -1,0 +1,34 @@
+{
+  "params": {
+    "x": {
+      "type": "i32",
+      "default": 0
+    },
+    "y": {
+      "type": "i32",
+      "default": 0
+    }
+  },
+  "root": {
+    "name": "Crate",
+    "components": {
+      "Grid": {
+        "x": "$x",
+        "y": "$y"
+      },
+      "Crate": {},
+      "Sprite": {
+        "size": [
+          0.86,
+          0.86
+        ],
+        "color": [
+          0.8,
+          0.55,
+          0.3,
+          1
+        ]
+      }
+    }
+  }
+}

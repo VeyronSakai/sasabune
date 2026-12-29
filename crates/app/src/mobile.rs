@@ -1,0 +1,175 @@
+//! iOS と Android での始まり方と、ネイティブのコードとの境目。
+#![expect(unsafe_code, reason = "Swift と Java から呼ばれる関数を持つ")]
+
+use std::time::SystemTime;
+
+use engine::cli::{Failure, Session};
+use engine::{Assets, Game};
+use winit::event_loop::EventLoop;
+
+use crate::audio::Audio;
+use crate::host::Host;
+use crate::window;
+
+fn run<G: Game>(assets: Assets, event_loop: EventLoop<()>) -> Result<(), Failure> {
+    #[expect(clippy::disallowed_methods, reason = "乱数の種を決めるだけで、状態には残らない")]
+    let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
+    let session = Session {
+        assets,
+        scene: G::START_SCENE.into(),
+        seed: now.map_or(0, |now| now.as_nanos() as u64),
+        inputs: Vec::new(),
+    };
+    window::run(Host::<G>::new(session, false, Audio::new())?, event_loop).map(|_| ())
+}
+
+#[cfg(target_os = "ios")]
+pub use ios::start;
+
+#[cfg(target_os = "ios")]
+mod ios {
+    use std::ffi::{CStr, CString, c_char};
+
+    use engine::serde_json;
+    use engine::{Assets, Game, NativeMessage};
+    use winit::event_loop::EventLoop;
+
+    use crate::native;
+
+    /// アプリに入れた `assets` フォルダでゲームを始める。戻らない。
+    pub fn start<G: Game>() {
+        let opened =
+            std::env::current_exe().and_then(|exe| Assets::open(exe.with_file_name("assets")));
+        let result = match (opened, EventLoop::new()) {
+            (Ok(assets), Ok(event_loop)) => super::run::<G>(assets, event_loop),
+            (Err(error), _) => return eprintln!("アセットを開けません: {error}"),
+            (_, Err(error)) => return eprintln!("始められません: {error}"),
+        };
+        if let Err(error) = result {
+            eprintln!("{error:?}");
+        }
+    }
+
+    /// 要求を受け取る関数を登録する。渡した文字列は関数から戻るまで使える。
+    #[unsafe(no_mangle)]
+    pub extern "C" fn engine_set_handler(handler: extern "C" fn(*const c_char, *const c_char)) {
+        native::set_handler(move |message| {
+            let text = |text: String| CString::new(text).unwrap_or_default();
+            let plugin = text(message.plugin.clone());
+            let payload = text(message.payload.to_string());
+            handler(plugin.as_ptr(), payload.as_ptr());
+        });
+    }
+
+    /// ゲームに返事を届ける。`payload` は JSON で書く。
+    ///
+    /// # Safety
+    ///
+    /// どちらも NUL で終わる文字列を指していなければならない。
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn engine_deliver(plugin: *const c_char, payload: *const c_char) {
+        // SAFETY: 呼び出し側が NUL で終わる文字列を渡す。
+        let [plugin, payload] =
+            [plugin, payload].map(|text| unsafe { CStr::from_ptr(text) }.to_string_lossy());
+        match serde_json::from_str(&payload) {
+            Ok(payload) => native::deliver(NativeMessage { plugin: plugin.into_owned(), payload }),
+            Err(error) => eprintln!("{plugin}: 返事が JSON ではありません: {error}"),
+        }
+    }
+}
+
+#[cfg(target_os = "android")]
+pub use android::{AndroidApp, start};
+
+#[cfg(target_os = "android")]
+mod android {
+    use std::ffi::CString;
+    use std::io::{self, Read};
+
+    use engine::serde_json;
+    use engine::{Assets, Game, NativeMessage};
+    use jni::errors::LogErrorAndDefault;
+    use jni::objects::{JClass, JObject, JString, JValue};
+    use jni::{EnvUnowned, JavaVM, jni_sig, jni_str};
+    use winit::event_loop::EventLoop;
+    use winit::platform::android::EventLoopBuilderExtAndroid;
+    pub use winit::platform::android::activity::AndroidApp;
+
+    use crate::native;
+
+    /// APK に入れたファイルの一覧。APK の中のフォルダは一覧できないので、ビルド時に作る。
+    const FILES: &str = "files.json";
+
+    pub fn start<G: Game>(app: AndroidApp) {
+        let target = app.clone();
+        native::set_handler(move |message| {
+            if let Err(error) = send(&target, message) {
+                eprintln!("{}: 要求を渡せません: {error}", message.plugin);
+            }
+        });
+        let assets = match open(&app) {
+            Ok(assets) => assets,
+            Err(error) => return eprintln!("アセットを開けません: {error}"),
+        };
+        match EventLoop::builder().with_android_app(app).build() {
+            Ok(event_loop) => {
+                if let Err(error) = super::run::<G>(assets, event_loop) {
+                    eprintln!("{error:?}");
+                }
+            }
+            Err(error) => eprintln!("始められません: {error}"),
+        }
+        // winit は 1 つのプロセスで 2 回始められないので、画面が閉じたらプロセスも終える。
+        std::process::exit(0);
+    }
+
+    fn open(app: &AndroidApp) -> io::Result<Assets> {
+        let manager = app.asset_manager();
+        let read = move |path: &str| {
+            let name = CString::new(path)?;
+            let mut asset = manager.open(&name).ok_or(io::ErrorKind::NotFound)?;
+            let mut bytes = Vec::with_capacity(asset.length());
+            asset.read_to_end(&mut bytes)?;
+            Ok(bytes)
+        };
+        let files: Vec<String> = serde_json::from_slice(&read(FILES)?)?;
+        Ok(Assets::custom(files, move |path| read(&format!("game/{path}"))))
+    }
+
+    /// `MainActivity.call(plugin, payload)` を呼ぶ。
+    fn send(app: &AndroidApp, message: &NativeMessage) -> jni::errors::Result<()> {
+        // SAFETY: アプリが動いている間、VM と画面のポインタは有効で、参照の持ち主にはならない。
+        let vm = unsafe { JavaVM::from_raw(app.vm_as_ptr().cast()) };
+        vm.attach_current_thread(|env| {
+            let activity = app.activity_as_ptr().cast();
+            // SAFETY: 同上。
+            let activity = unsafe { env.as_cast_raw::<JObject>(&activity)? };
+            let plugin = env.new_string(&message.plugin)?;
+            let payload = env.new_string(message.payload.to_string())?;
+            env.call_method(
+                &*activity,
+                jni_str!("call"),
+                jni_sig!("(Ljava/lang/String;Ljava/lang/String;)V"),
+                &[JValue::Object(&plugin), JValue::Object(&payload)],
+            )?;
+            Ok(())
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_engine_MainActivity_deliver<'local>(
+        mut env: EnvUnowned<'local>,
+        _: JClass<'local>,
+        plugin: JString<'local>,
+        payload: JString<'local>,
+    ) {
+        let read = env.with_env(|env| -> jni::errors::Result<_> {
+            Ok((plugin.try_to_string(env)?, payload.try_to_string(env)?))
+        });
+        let (plugin, payload) = read.resolve::<LogErrorAndDefault>();
+        match serde_json::from_str(&payload) {
+            Ok(payload) => native::deliver(NativeMessage { plugin, payload }),
+            Err(error) => eprintln!("{plugin}: 返事が JSON ではありません: {error}"),
+        }
+    }
+}

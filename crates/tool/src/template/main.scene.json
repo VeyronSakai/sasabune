@@ -1,0 +1,23 @@
+{
+  "root": {
+    "name": "Main",
+    "children": [
+      {
+        "name": "Camera",
+        "components": {
+          "Camera": {
+            "projection": { "orthographic": { "width": 9, "height": 16 } },
+            "background": [0.1, 0.12, 0.16]
+          }
+        }
+      },
+      {
+        "name": "Player",
+        "components": {
+          "Player": { "speed": 0.05 },
+          "Sprite": { "size": [1, 1], "color": [0.4, 0.7, 1, 1] }
+        }
+      }
+    ]
+  }
+}

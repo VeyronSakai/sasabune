@@ -1,0 +1,19 @@
+use GAME_NAME::{ASSETS, Input, Main, Player};
+use engine::{Assets, Game, Simulation, check};
+
+#[test]
+fn scenes_are_valid() {
+    assert_eq!(check(&Assets::open(ASSETS).unwrap(), &Main::registry(), Main::START_SCENE), []);
+}
+
+#[test]
+fn player_moves_right() {
+    let assets = Assets::open(ASSETS).unwrap();
+    let mut simulation = Simulation::<Main>::start(&assets, Main::START_SCENE, 0).unwrap();
+    for _ in 0..60 {
+        simulation.step(&Input { x: 1, y: 0 });
+    }
+    let world = simulation.world();
+    let (player, _) = world.query::<Player>().next().unwrap();
+    assert!(world.transform(player).unwrap().position.x > 1.0);
+}

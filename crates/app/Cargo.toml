@@ -1,0 +1,31 @@
+[package]
+name = "app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+bytemuck = { version = "1", features = ["derive"] }
+cosmic-text = "0.19"
+engine.workspace = true
+gltf = { version = "1", default-features = false, features = ["import", "names", "utils"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+kira = "0.12"
+pollster = "0.4"
+serde_json.workspace = true
+unicode-script = "0.5"
+# 31.0.1 は、iOS のシミュレータで起動した直後に落ちる。
+wgpu = "30"
+winit = "0.30"
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.22"
+winit = { version = "0.30", features = ["android-native-activity"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true
