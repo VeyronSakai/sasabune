@@ -17,7 +17,8 @@ fn 本番の家は_どの順に開けても詰まない() {
     assert!(result.findings.is_empty(), "{:?}", result.findings);
 }
 
-/// `trap.scene.json` には、わざと詰みを入れてある。物置に鍵がなく、先に開けると玄関を開けられない。
+/// `trap.scene.json` contains a deliberate dead end. The storeroom has no key, so opening it first
+/// leaves the front door locked.
 #[test]
 fn わざと入れた詰みを見つけ_再生できる記録にする() {
     let scene = "levels/trap.scene.json";

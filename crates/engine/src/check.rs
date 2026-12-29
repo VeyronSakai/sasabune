@@ -4,7 +4,7 @@ use crate::registry::Registry;
 use crate::scene::Loader;
 use crate::world::World;
 
-/// すべてのシーンを展開し、見つかった問題を返す。空なら問題はない。
+/// Expands every scene and returns the problems found. Empty means there are none.
 pub fn check(assets: &Assets, registry: &Registry, start_scene: &str) -> Vec<Diagnostic> {
     let mut loader = Loader::new(assets, registry.clone());
     for path in assets.scenes() {

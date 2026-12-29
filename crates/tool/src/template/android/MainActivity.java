@@ -16,7 +16,7 @@ public final class MainActivity extends NativeActivity {
 
     private static native void deliver(String plugin, String payload);
 
-    /** ゲームに返事を届ける。どのスレッドから呼んでもよい。 */
+    /** Delivers a reply to the game. May be called from any thread. */
     public static void reply(String plugin, JSONObject payload) {
         deliver(plugin, payload.toString());
     }
@@ -28,7 +28,7 @@ public final class MainActivity extends NativeActivity {
         plugins.values().forEach(plugin -> plugin.start(this));
     }
 
-    /** ゲームのスレッドから呼ばれる。 */
+    /** Called from the game's thread. */
     void call(String name, String payload) {
         runOnUiThread(() -> {
             Plugin plugin = plugins.get(name);

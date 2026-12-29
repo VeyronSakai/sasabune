@@ -2,8 +2,8 @@ use glam::{EulerRot, Mat4, Quat, Vec3};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// 親から見た位置、回転、拡大率。右手系で Y が上、-Z が前、1 単位は 1 メートル。
-/// 2D は XY 平面に置き、Z が大きいものを手前に描く。
+/// Position, rotation and scale relative to the parent. Right-handed, with Y up and -Z forward; 1
+/// unit is 1 meter. 2D is laid out on the XY plane, with larger Z drawn in front.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct Transform {
     pub position: Vec3,
@@ -26,7 +26,7 @@ impl Default for Transform {
     }
 }
 
-/// シーンのファイルでの書き方。回転は度数で、Y、X、Z の順に掛ける。
+/// The notation used in scene files. Rotation is in degrees, applied in the order Y, X, Z.
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, default)]
 pub(crate) struct TransformSource {
@@ -42,7 +42,7 @@ impl Default for TransformSource {
 }
 
 impl TransformSource {
-    /// f32 に収まらない値は無限大として読まれるので、ここで断る。
+    /// Values that do not fit in an f32 are read as infinity, so reject them here.
     pub fn build(&self) -> Result<Transform, &'static str> {
         let values = [self.position, self.rotation, self.scale];
         if !values.iter().flatten().all(|value| value.is_finite()) {

@@ -1,4 +1,4 @@
-//! 鍵で扉を開ける脱出ゲーム。鍵は 1 回使うとなくなる。
+//! An escape game about opening doors with keys. A key is used up after one use.
 
 use engine::schemars::{self, JsonSchema};
 use engine::serde::{Deserialize, Serialize};
@@ -35,11 +35,11 @@ impl Game for Escape {
 pub enum Input {
     #[default]
     Wait,
-    /// この番号の扉を開ける。
+    /// Opens the door with this number.
     Open(u32),
 }
 
-/// 持ち物。
+/// The player's belongings.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "engine::serde")]
 pub struct Bag {
@@ -54,7 +54,7 @@ impl Component for Bag {
 #[serde(crate = "engine::serde")]
 pub struct Door {
     pub number: u32,
-    /// 開けた先にある鍵の数。
+    /// The number of keys behind the door.
     pub keys: u32,
     pub exit: bool,
     pub opened: bool,

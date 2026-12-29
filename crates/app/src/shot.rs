@@ -10,9 +10,9 @@ const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 
 pub(crate) fn instance() -> wgpu::Instance {
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-    // 間接描画は使わないので、検査の準備を省く。
+    // Indirect drawing is not used, so skip setting up its validation.
     descriptor.flags.remove(wgpu::InstanceFlags::VALIDATION_INDIRECT_CALL);
-    // Android のエミュレータの Vulkan は、描き始めると落ちる。
+    // Vulkan on the Android emulator crashes once drawing starts.
     if cfg!(target_os = "android") && is_emulator() {
         descriptor.backends = wgpu::Backends::GL;
     }
@@ -34,7 +34,7 @@ pub(crate) fn connect(
     }))
     .map_err(|error| format!("GPU が見つかりません: {error}"))?;
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-        // 古い端末でも動くように、必要な分だけを求める。
+        // Request only what is needed so that it runs on older devices too.
         required_limits:
             wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits()),
         ..Default::default()
@@ -43,7 +43,7 @@ pub(crate) fn connect(
     Ok((adapter, device, queue))
 }
 
-/// 窓を開かずに描く。
+/// Draws without opening a window.
 pub(crate) struct Camera {
     renderer: Renderer,
 }
@@ -59,7 +59,7 @@ impl Camera {
         Ok(Self { renderer: Renderer::new(device, queue, format) })
     }
 
-    /// PNG と、見つけた問題を返す。
+    /// Returns the PNG and any problems found.
     pub fn shoot(
         &mut self,
         assets: &Assets,

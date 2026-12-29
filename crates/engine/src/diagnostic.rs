@@ -1,13 +1,13 @@
 use serde::Serialize;
 
-/// 検査で見つかった問題 1 件。
+/// A single problem found by a check.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 pub struct Diagnostic {
-    /// アセットのフォルダから見たファイルのパス。
+    /// The file path relative to the asset folder.
     pub file: String,
-    /// ファイルの中の場所。例: `root.children[0].components.Health`
+    /// The location within the file. Example: `root.children[0].components.Health`
     pub at: String,
-    /// 文言が変わっても変わらない、問題の種類。
+    /// The kind of problem, which stays the same even if the wording changes.
     pub code: &'static str,
     pub message: String,
 }

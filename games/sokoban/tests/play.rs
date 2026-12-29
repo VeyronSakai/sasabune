@@ -28,7 +28,7 @@ fn すべてのシーンに問題がない() {
     assert_eq!(problems, []);
 }
 
-/// 記録は macOS (arm64) で作った。ほかの OS で通れば、状態のハッシュが一致している。
+/// The recording was made on macOS (arm64). If this passes on another OS, the state hashes match.
 #[test]
 fn 記録した解き方で最後まで解ける() {
     let replay: Replay<Input> = serde_json::from_str(include_str!("solution.replay.json")).unwrap();
@@ -46,7 +46,7 @@ fn 壁には進めず_手数も増えない() {
 
 #[test]
 fn 並んだ木箱は押せない() {
-    // 1 回目で木箱が隣り合い、2 回目は動かない。
+    // The first push puts the crates side by side, and the second does not move them.
     let simulation = play(&[Input::Right, Input::Right]);
     assert_eq!(player(&simulation), Grid { x: 2, y: 2 });
     let world = simulation.world();
@@ -55,7 +55,7 @@ fn 並んだ木箱は押せない() {
     assert_eq!(crates, [Grid { x: 3, y: 2 }, Grid { x: 4, y: 2 }]);
 }
 
-/// 倉庫番には木箱を隅に押し込むような詰みが初めからある。
+/// Sokoban inherently has dead ends, such as pushing a crate into a corner.
 #[test]
 fn 詰みを見つけ_木箱は重ならない() {
     let assets = Assets::open(ASSETS).unwrap();

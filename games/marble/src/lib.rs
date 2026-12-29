@@ -1,4 +1,4 @@
-//! 玉転がし。宝石をすべて集め、ゴールの円盤に乗るとクリアになる。
+//! A marble-rolling game. Collect every gem and get onto the goal disc to clear it.
 
 use engine::glam::{Quat, Vec2, Vec3};
 use engine::schemars::{self, JsonSchema};
@@ -12,9 +12,9 @@ use physics::d3::{self, Body};
 
 pub const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets");
 
-/// これより長く引いても、玉は速くならない。UI の単位。
+/// Dragging farther than this does not make the marble any faster. In UI units.
 const FULL_DRAG: f32 = 60.0;
-/// 指のぶれとみなす長さ。UI の単位。
+/// Lengths up to this are treated as finger jitter. In UI units.
 const DEAD_DRAG: f32 = 6.0;
 
 pub struct Main;
@@ -75,7 +75,8 @@ impl Game for Main {
     }
 }
 
-/// 1 回分の入力。`x` は右、`y` は奥が正で、-100 から 100。
+/// The input for one tick. `x` is positive to the right and `y` is positive away from the viewer,
+/// from -100 to 100.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(crate = "engine::serde", default)]
 pub struct Input {
@@ -87,11 +88,11 @@ pub struct Input {
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "engine::serde")]
 pub struct Ball {
-    /// 1 秒あたりのメートル。
+    /// Meters per second.
     pub max_speed: f32,
-    /// 1 秒あたりに変えられる速さ。
+    /// How much the speed can change per second.
     pub acceleration: f32,
-    /// 操作していないときに、1 秒あたりに落ちる速さ。
+    /// How much speed is lost per second when there is no input.
     pub brake: f32,
 }
 
@@ -107,7 +108,7 @@ impl Component for Gem {
     const NAME: &'static str = "Gem";
 }
 
-/// ゴールの円盤。宝石がそろうと `ready` の色になる。
+/// The goal disc. Turns the `ready` color once all the gems are collected.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "engine::serde")]
 pub struct Goal {
@@ -119,7 +120,7 @@ impl Component for Goal {
     const NAME: &'static str = "Goal";
 }
 
-/// 玉から `offset` だけ離れて追うカメラ。
+/// A camera that follows the marble at a distance of `offset`.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "engine::serde")]
 pub struct Follow {
@@ -142,7 +143,7 @@ pub enum State {
 #[serde(crate = "engine::serde")]
 pub struct Stage {
     pub state: State,
-    /// 玉がこの高さより下に落ちると失敗になる。
+    /// The game is failed when the marble falls below this height.
     pub bottom: f32,
 }
 
@@ -150,7 +151,7 @@ impl Component for Stage {
     const NAME: &'static str = "Stage";
 }
 
-/// 状態に合わせて書き換える文字。
+/// Text that is rewritten to match the state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "engine::serde", rename_all = "snake_case")]
 pub enum Label {
@@ -163,7 +164,7 @@ impl Component for Label {
     const NAME: &'static str = "Label";
 }
 
-/// 結果の画面。遊んでいる間は隠す。
+/// The result screen. Hidden during play.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "engine::serde")]
 pub struct Panel {}
@@ -172,7 +173,7 @@ impl Component for Panel {
     const NAME: &'static str = "Panel";
 }
 
-/// 「もう一度」のボタン。
+/// The "Play again" button.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "engine::serde")]
 pub struct Restart {}
@@ -216,7 +217,7 @@ fn roll_ball(world: &mut World, input: &Input) {
     };
     let balls: Vec<(Entity, Ball)> = world.query::<Ball>().map(|(e, b)| (e, b.clone())).collect();
     for (entity, ball) in balls {
-        // 宙にいる間は向きを変えられない。
+        // The direction cannot be changed in midair.
         if !d3::grounded(world, entity) {
             continue;
         }
@@ -280,7 +281,7 @@ fn light_goal(world: &mut World, _: &Input) {
 }
 
 fn follow_ball(world: &mut World, _: &Input) {
-    // 落ちた玉は追わず、落ちた場所を映し続ける。
+    // Do not follow a fallen marble; keep showing where it fell.
     let bottom = world.query::<Stage>().next().map_or(0.0, |(_, stage)| stage.bottom);
     let Some(ball) =
         all::<Ball>(world).first().and_then(|e| world.transform(*e)).map(|t| t.position)

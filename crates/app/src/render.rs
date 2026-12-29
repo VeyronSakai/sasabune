@@ -15,9 +15,9 @@ use crate::text::Fonts;
 const SAMPLES: u32 = 4;
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const SHADOW_SIZE: u32 = 2048;
-/// 影を付ける範囲の半径の上限（メートル）。
+/// Maximum radius of the area that gets shadows, in meters.
 const SHADOW_RANGE: f32 = 60.0;
-/// 使われなくなった文字の画像を捨てるまでの、描画の回数。
+/// Number of draws before an unused text image is discarded.
 const TEXT_LIFETIME: u64 = 120;
 
 #[repr(C)]
@@ -36,20 +36,20 @@ struct Instance {
     color: [f32; 4],
 }
 
-/// 世界の上に重ねるもの。位置は UI の単位で表す。
+/// Things overlaid on the world. Positions are in UI units.
 pub(crate) enum Overlay {
     Box { area: Area, color: [f32; 4] },
     Label { area: Area, text: String, size: f32 },
 }
 
-/// 1 枚を描くのに要るもの。
+/// What is needed to draw one frame.
 pub(crate) struct Scene<'a> {
     pub world: &'a World,
     pub assets: &'a Assets,
-    /// UI の単位で表した画面の大きさと、隠れない範囲。
+    /// The screen size and the unobstructed area, in UI units.
     pub size: Vec2,
     pub safe: Area,
-    /// 押されているボタン。
+    /// The buttons being pressed.
     pub pressed: &'a [Entity],
     pub overlays: &'a [Overlay],
 }
@@ -72,7 +72,7 @@ struct GpuPart {
 
 struct GpuMesh {
     parts: Vec<GpuPart>,
-    /// 中心と半径。
+    /// Center and radius.
     bounds: (Vec3, f32),
 }
 
@@ -378,12 +378,12 @@ impl Renderer {
         &self.queue
     }
 
-    /// これまでに見つけた問題。
+    /// Problems found so far.
     pub fn warnings(&self) -> &BTreeSet<String> {
         &self.warnings
     }
 
-    /// `pixels` はピクセル単位の大きさ。
+    /// `pixels` is the size in pixels.
     pub fn draw(&mut self, scene: &Scene, view: &wgpu::TextureView, pixels: [u32; 2]) {
         self.frame += 1;
         let camera = engine::view::camera(scene.world, scene.size);
@@ -516,7 +516,7 @@ impl Renderer {
         }
     }
 
-    /// 奥から手前の順に並べる。同じ奥行きなら、後に書いたものを手前にする。
+    /// Sorts from back to front. At equal depth, whatever is written later comes in front.
     fn collect_world_quads(
         &mut self,
         scene: &Scene,
@@ -616,7 +616,7 @@ impl Renderer {
         Quad { image, instance: Instance { matrix, color: linear(sprite.color) } }
     }
 
-    /// `size` は文字の大きさ、`wrap` は折り返す幅で、どちらもピクセル単位。
+    /// `size` is the text size and `wrap` is the width to wrap at, both in pixels.
     fn text(
         &mut self,
         assets: &Assets,
@@ -757,7 +757,7 @@ impl Renderer {
         })
     }
 
-    /// 立体の全体が入るように、光から見た範囲を決める。
+    /// Chooses the area seen from the light so that it contains every solid.
     fn globals(
         &self,
         world: &World,

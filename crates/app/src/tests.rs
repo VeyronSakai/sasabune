@@ -1,4 +1,4 @@
-//! 描いた画像の色を調べる。GPU が要るので、CI では macOS でだけ動かす。
+//! Checks the colors of rendered images. These need a GPU, so CI runs them only on macOS.
 
 use std::fs;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -20,7 +20,7 @@ impl Component for Start {
     const NAME: &'static str = "Start";
 }
 
-/// ネイティブからの返事は全体で 1 つの列に届くので、`Host` を使うテストは 1 つずつ動かす。
+/// Native replies all arrive in a single global queue, so tests that use `Host` run one at a time.
 fn alone() -> MutexGuard<'static, ()> {
     static HOST: Mutex<()> = Mutex::new(());
     HOST.lock().unwrap_or_else(|error| error.into_inner())
@@ -83,10 +83,10 @@ const THREE: &str = r#"{ "root": { "name": "Main", "children": [
       "components": { "Model": { "file": "triangle.gltf" } } }
 ] } }"#;
 
-/// 上を向いた、1 辺 1 メートルの緑の三角形。
+/// A green triangle facing up, with sides of 1 meter.
 fn triangle() -> String {
     let points: [f32; 9] = [-0.5, 0.0, 0.5, 0.5, 0.0, 0.5, 0.0, 0.0, -0.5];
-    // `data:` の URI は Base64 だけに対応しているので、手で変換する。
+    // `data:` URIs are only supported in Base64, so encode by hand.
     let raw: Vec<u8> = points.iter().flat_map(|p| p.to_le_bytes()).collect();
     let table = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let base64: String = raw
@@ -121,7 +121,7 @@ fn session(main: &str) -> (tempfile::TempDir, Session<Sample>) {
 struct Picture(image::RgbaImage);
 
 impl Picture {
-    /// 左上を (0, 0)、右下を (1, 1) とした位置の色。
+    /// The color at a position where the top left is (0, 0) and the bottom right is (1, 1).
     fn at(&self, x: f32, y: f32) -> [u8; 3] {
         let (width, height) = self.0.dimensions();
         let pixel = self.0.get_pixel((x * width as f32) as u32, (y * height as f32) as u32);
@@ -166,7 +166,7 @@ fn 立体とモデルと影を描く() {
     assert!(r > 100 && g < 30 && b < 30, "球: {:?}", [r, g, b]);
     let [r, g, b] = picture.at(0.16, 0.76);
     assert!(g > 100 && r < 30 && b < 30, "モデル: {:?}", [r, g, b]);
-    // 光は +X の側から来るので、影は -X の側に落ちる。
+    // The light comes from the +X side, so the shadow falls on the -X side.
     let (lit, dark) = (picture.at(0.7, 0.5)[0], picture.at(0.3, 0.5)[0]);
     assert!(lit > dark + 60, "明るい床 {lit}、影 {dark}");
 }
@@ -236,7 +236,7 @@ fn ビューアで選ぶと_書かれた場所が出る() {
     host.advance(0.5);
     host.pointer(0, Phase::Pressed, Vec2::new(30.0, 20.0));
     host.pointer(0, Phase::Released, Vec2::new(30.0, 20.0));
-    // 横幅 4 メートルが 360 に当たるので、(1, 1) は中央から 90 ずつ離れている。
+    // A width of 4 meters maps to 360, so (1, 1) is 90 away from the center along each axis.
     host.pointer(0, Phase::Pressed, Vec2::new(270.0, 410.0));
     let overlays = host.overlays();
     let shown = overlays.iter().any(|overlay| {

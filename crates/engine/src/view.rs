@@ -1,4 +1,5 @@
-//! 見た目と音のコンポーネント。中核は値を持つだけで、描画と再生は `app` が行う。
+//! Visual and audio components. The core only holds the values; `app` does the rendering and
+//! playback.
 
 use glam::{Mat4, Vec2, Vec3};
 use schemars::JsonSchema;
@@ -32,7 +33,7 @@ pub(crate) fn register(registry: &mut Registry) {
         .component::<Music>();
 }
 
-/// 赤、緑、青、不透明度。0 から 1 の sRGB の値。
+/// Red, green, blue and opacity. sRGB values from 0 to 1.
 pub type Color = [f32; 4];
 
 fn white() -> Color {
@@ -59,36 +60,38 @@ fn yes() -> bool {
     true
 }
 
-/// 映す場所と範囲。エンティティの -Z の向きを映す。複数あれば最初の 1 つを使う。
+/// Where to view from and how much to show. Looks along the entity's -Z direction. If there are
+/// several, the first one is used.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Camera {
     pub projection: Projection,
-    /// 何もない場所の色。
+    /// The color where there is nothing.
     pub background: [f32; 3],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Projection {
-    /// 遠近をつけない。画面の縦横比が違っても、この幅と高さの範囲は必ず映る。
+    /// No perspective. This width and height are always visible, whatever the aspect ratio of the
+    /// screen.
     Orthographic { width: f32, height: f32 },
-    /// 遠近をつける。`fov` は縦の視野角の度数。
+    /// With perspective. `fov` is the vertical field of view in degrees.
     Perspective { fov: f32 },
 }
 
-/// 画像か、色を付けた長方形。`UiRect` と一緒に付けると、その範囲いっぱいに描く。
+/// An image or a colored rectangle. When attached together with `UiRect`, it fills that area.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Sprite {
     #[serde(default)]
     pub image: Option<AssetPath>,
-    /// メートル単位の幅と高さ。`UiRect` があれば使わない。
+    /// Width and height in meters. Not used if there is a `UiRect`.
     #[serde(default = "unit2")]
     pub size: [f32; 2],
     #[serde(default = "white")]
     pub color: Color,
 }
 
-/// 基本の立体。
+/// A basic solid.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Mesh {
     pub shape: MeshShape,
@@ -101,52 +104,55 @@ pub struct Mesh {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum MeshShape {
-    /// `size` は各辺の長さ。
+    /// `size` is the length of each side.
     Box,
-    /// `size` は各方向の直径。
+    /// `size` is the diameter along each axis.
     Sphere,
-    /// Y 方向に立てた円柱。`size` は X と Z が直径、Y が高さ。
+    /// A cylinder standing along Y. In `size`, X and Z are the diameters and Y is the height.
     Cylinder,
 }
 
-/// glTF のモデル（`.glb`）。アニメーションには対応していない。
+/// A glTF model (`.glb`). Animations are not supported.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Model {
     pub file: AssetPath,
-    /// モデルの色に掛ける色。
+    /// The color multiplied with the model's color.
     #[serde(default = "white")]
     pub color: Color,
 }
 
-/// 平行光線。エンティティの -Z の向きに照らす。複数あれば最初の 1 つを使う。
+/// A directional light. Shines along the entity's -Z direction. If there are several, the first one
+/// is used.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Sun {
     #[serde(default = "unit3")]
     pub color: [f32; 3],
-    /// 光の当たらない面の明るさ。0 から 1。
+    /// The brightness of unlit faces, from 0 to 1.
     #[serde(default = "dim")]
     pub ambient: f32,
     #[serde(default = "yes")]
     pub shadow: bool,
 }
 
-/// 文字。`UiRect` と一緒に付けると、その範囲に UI の単位で描く。なければ世界にメートル単位で描く。
+/// Text. When attached together with `UiRect`, it is drawn in that area in UI units. Otherwise it
+/// is drawn in the world in meters.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Text {
     pub text: String,
     pub size: f32,
     #[serde(default = "white")]
     pub color: Color,
-    /// フォントのファイル。書かなければ、端末にあるフォントを使う。
+    /// The font file. If omitted, a font on the device is used.
     #[serde(default)]
     pub font: Option<AssetPath>,
 }
 
-/// UI の範囲。単位は画面の短い辺を 360 とする長さ。Y は上が正。
+/// A UI area. Units are lengths where the shorter side of the screen is 360. Y is positive upwards.
 ///
-/// 中心は「親の左下 + 親の大きさ × anchor + offset」、大きさは「size + 親の大きさ × fill」。
-/// 親は `UiRect` を持つ一番近い祖先で、なければ画面のうちノッチなどに隠れない範囲になる。
-/// `transform` は使わない。後に書いたものほど手前に描く。
+/// The center is "parent's bottom left + parent's size × anchor + offset", and the size is "size +
+/// parent's size × fill". The parent is the nearest ancestor with a `UiRect`, or if there is none,
+/// the part of the screen not hidden by the notch and the like. `transform` is not used. Whatever
+/// is written later is drawn in front.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct UiRect {
     pub anchor: [f32; 2],
@@ -158,18 +164,20 @@ pub struct UiRect {
     pub fill: [f32; 2],
 }
 
-/// 押せる `UiRect`。押されたかどうかは `Game::input` で `Frame::clicked` を使って調べる。
+/// A `UiRect` that can be pressed. Use `Frame::clicked` in `Game::input` to find out whether it was
+/// pressed.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Button {
     #[serde(default = "yes")]
     pub enabled: bool,
 }
 
-/// 付いている間、自分と子を描かない。中のボタンも押せない。物理には影響しない。
+/// While attached, the entity and its children are not drawn. Buttons inside cannot be pressed
+/// either. Physics is not affected.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Hidden {}
 
-/// 繰り返し流す音楽。コンポーネントがある間だけ流れる。
+/// Music that plays in a loop. It plays only while the component exists.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Music {
     pub file: AssetPath,
@@ -177,7 +185,7 @@ pub struct Music {
     pub volume: f32,
 }
 
-/// 画面上の長方形。左下が `min`。
+/// A rectangle on the screen. `min` is the bottom left.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Area {
     pub min: Vec2,
@@ -198,7 +206,7 @@ impl Area {
     }
 }
 
-/// UI の範囲を、奥から手前の順に返す。
+/// Returns the UI areas in order from back to front.
 pub fn layout(world: &World, screen: Area) -> Vec<(crate::Entity, Area)> {
     fn visit(
         world: &World,
@@ -228,7 +236,7 @@ pub fn layout(world: &World, screen: Area) -> Vec<(crate::Entity, Area)> {
     out
 }
 
-/// 描くエンティティを、親から子の順に返す。
+/// Returns the entities to draw, parents before children.
 pub fn visible(world: &World) -> Vec<crate::Entity> {
     let mut stack: Vec<_> =
         world.entities().filter(|entity| world.parent(*entity).is_none()).collect();
@@ -243,7 +251,8 @@ pub fn visible(world: &World) -> Vec<crate::Entity> {
     out
 }
 
-/// 使うカメラの位置と、世界の座標から画面の座標（中央が 0、右上が 1）への変換。
+/// The position of the camera to use, and the transform from world coordinates to screen
+/// coordinates (0 at the center, 1 at the top right).
 pub fn camera(world: &World, size: Vec2) -> Option<(Vec3, Mat4)> {
     let (entity, camera) = world.query::<Camera>().next()?;
     let matrix = world.world_matrix(entity)?;
@@ -260,7 +269,7 @@ pub fn camera(world: &World, size: Vec2) -> Option<(Vec3, Mat4)> {
             glam::camera::rh::proj::directx::perspective(fov.to_radians(), aspect, 0.1, 1000.0)
         }
     };
-    // 拡大率は映り方に影響させない。
+    // Do not let scale affect the view.
     let (_, rotation, position) = matrix.to_scale_rotation_translation();
     let view = Mat4::from_rotation_translation(rotation, position).inverse();
     Some((position, projection * view))

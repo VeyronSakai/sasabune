@@ -6,14 +6,15 @@ use engine::{
 };
 use jumper::{ASSETS, Coin, Goal, Input, Main, Outcome, Player, Stage, fake_ads};
 
-/// 開始からクリアまでの操作。左右の向き、ジャンプ、続ける回数の順に並べる。
+/// The actions from start to clear. Each lists the horizontal direction, jump, and the number of
+/// ticks to hold.
 const CLEAR: &[(i8, bool, u32)] = &[
     (0, false, 20),
-    // 右の地面のコイン。
+    // The coin on the ground to the right.
     (1, false, 37),
     (1, true, 2),
     (1, false, 62),
-    // 左の足場のコイン。
+    // The coin on the left platform.
     (-1, false, 31),
     (-1, true, 2),
     (-1, false, 40),
@@ -21,19 +22,19 @@ const CLEAR: &[(i8, bool, u32)] = &[
     (1, false, 8),
     (-1, true, 2),
     (-1, false, 32),
-    // 敵を跳び越えて、橋の右端のコイン。
+    // Jump over the enemy to the coin at the right end of the bridge.
     (1, false, 11),
     (1, true, 2),
     (1, false, 30),
     (0, false, 20),
     (1, true, 2),
     (1, false, 46),
-    // 敵を跳び越えて戻り、中段のコイン。
+    // Jump back over the enemy to the middle coin.
     (-1, true, 2),
     (-1, false, 46),
     (-1, true, 2),
     (-1, false, 38),
-    // 上段のコインを取り、ゴールへ。
+    // Take the upper coin and head for the goal.
     (0, false, 1),
     (1, false, 17),
     (1, true, 2),
@@ -42,7 +43,7 @@ const CLEAR: &[(i8, bool, u32)] = &[
     (1, false, 60),
 ];
 
-/// 右へ歩き続けて地面の切れ目に落ちる操作。
+/// Keeps walking right and falls into the gap in the ground.
 const FALL: &[(i8, bool, u32)] = &[(1, false, 50), (0, false, 60)];
 
 fn start() -> Simulation<Main> {
@@ -71,7 +72,7 @@ fn step_devices(simulation: &mut Simulation<Main>, devices: &Devices) {
     simulation.step(&input);
 }
 
-/// これらのボタンを、別々の指で押し続けている状態。
+/// The state in which each of these buttons is held down by a different finger.
 fn hold(simulation: &Simulation<Main>, paths: &[&str]) -> Devices {
     let mut devices = Devices::idle(Vec2::new(9.0, 16.0));
     for path in paths {
@@ -110,7 +111,7 @@ fn 落ちると失敗する() {
 #[test]
 fn 敵に触れると失敗する() {
     let mut simulation = start();
-    // 橋に跳び移った後、敵へ向かって歩く。
+    // After jumping onto the bridge, walk towards the enemy.
     play(&mut simulation, &CLEAR[..15]);
     assert_eq!(first::<Stage>(&simulation).1.outcome, Outcome::Playing);
     play(&mut simulation, &[(1, false, 60)]);
@@ -131,7 +132,7 @@ fn もう一度を押すと最初に戻る() {
     assert!(simulation.world().query::<Coin>().all(|(_, coin)| !coin.taken));
     assert_eq!(position::<Player>(&simulation), position::<Player>(&start()));
 
-    // 同じ操作でもう一度クリアできる。
+    // The same actions clear the game again.
     play(&mut simulation, CLEAR);
     assert_eq!(first::<Stage>(&simulation).1.outcome, Outcome::Cleared);
 }

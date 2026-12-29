@@ -13,7 +13,7 @@ pub(crate) struct Audio {
 }
 
 impl Audio {
-    /// 音を出せない環境では理由を出して無音で続ける。
+    /// Where audio is unavailable, prints the reason and carries on silently.
     pub fn new() -> Option<Self> {
         AudioManager::new(AudioManagerSettings::default())
             .map(|manager| Self { manager, sounds: BTreeMap::new(), music: None })
@@ -21,7 +21,7 @@ impl Audio {
             .ok()
     }
 
-    /// この回に求められた音を鳴らす。
+    /// Plays the sounds requested during this tick.
     pub fn play_requests(&mut self, world: &World, assets: &Assets) {
         for sound in world.requests().0 {
             if let Some(data) = self.load(assets, sound.as_str()) {
@@ -30,7 +30,7 @@ impl Audio {
         }
     }
 
-    /// 状態にある音楽に合わせる。`playing` が `false` の間は止める。
+    /// Matches the music to the state. Music is paused while `playing` is `false`.
     pub fn follow_music(&mut self, world: &World, assets: &Assets, playing: bool) {
         let wanted = world.query::<Music>().next().map(|(_, music)| music).filter(|_| playing);
         if self.music.as_ref().map(|(music, _)| music) == wanted {

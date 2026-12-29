@@ -1,7 +1,8 @@
-//! 2D と 3D の物理。内部の状態もすべて `World` に置くので、巻き戻しと再生がそのまま使える。
+//! 2D and 3D physics. All internal state also lives in `World`, so rewinding and replaying work as
+//! is.
 //!
-//! ゲームの `register` で `d2::register` か `d3::register` を、`systems` で `d2::system()` か
-//! `d3::system()` を呼ぶ。
+//! Call `d2::register` or `d3::register` in the game's `register`, and `d2::system()` or
+//! `d3::system()` in `systems`.
 
 macro_rules! dimension {
     ($rapier:ident, $body:literal, $collider:literal, $state:literal) => {
@@ -18,15 +19,15 @@ macro_rules! dimension {
             RigidBodySet, SoftBodySet,
         };
 
-        /// 動く物体。付けなければ、`Collider` は動かない壁になる。
+        /// A moving object. Without it, a `Collider` is a static wall.
         #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
         #[serde(crate = "engine::serde")]
         pub struct Body {
             pub kind: BodyKind,
-            /// 1 秒あたりのメートル。毎回、物理の結果が書き戻される。
+            /// Meters per second. The physics result is written back every tick.
             #[serde(default)]
             pub velocity: Vector,
-            /// 1 秒あたりのラジアン。毎回、物理の結果が書き戻される。
+            /// Radians per second. The physics result is written back every tick.
             #[serde(default)]
             pub spin: Spin,
             #[serde(default)]
@@ -38,23 +39,24 @@ macro_rules! dimension {
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
         #[serde(crate = "engine::serde", rename_all = "snake_case")]
         pub enum BodyKind {
-            /// 重力や衝突で動く。
+            /// Moved by gravity and collisions.
             Dynamic,
-            /// `velocity` のとおりに動き、押されない。動く床などに使う。
+            /// Moves exactly by `velocity` and is never pushed. Use it for moving platforms and the
+            /// like.
             Kinematic,
         }
 
-        /// 当たり判定。
+        /// A collision shape.
         #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
         #[serde(crate = "engine::serde")]
         pub struct Collider {
             pub shape: ColliderShape,
-            /// 通り抜けられるが、重なりは分かる。
+            /// Can be passed through, but overlaps are detected.
             #[serde(default)]
             pub sensor: bool,
             #[serde(default = "half")]
             pub friction: f32,
-            /// 跳ね返りの強さ。0 から 1。
+            /// Bounciness, from 0 to 1.
             #[serde(default)]
             pub bounce: f32,
             #[serde(default = "one")]
@@ -64,11 +66,11 @@ macro_rules! dimension {
         #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
         #[serde(crate = "engine::serde", rename_all = "snake_case")]
         pub enum ColliderShape {
-            /// 各辺の長さ。
+            /// The length of each side.
             Box(Vector),
-            /// 半径。
+            /// The radius.
             Ball(f32),
-            /// Y 方向に伸びたカプセル。`height` は両端の丸い部分を含む。
+            /// A capsule extending along Y. `height` includes the rounded ends.
             Capsule { height: f32, radius: f32 },
         }
 
@@ -88,11 +90,12 @@ macro_rules! dimension {
             0.5
         }
 
-        /// 重なっている相手。
+        /// Something being touched.
         #[derive(Clone, Copy, Debug, PartialEq)]
         pub struct Touch {
             pub other: Entity,
-            /// 相手から自分へ向かう向き。センサーとの重なりでは 0 になる。
+            /// The direction from the other object towards this one. It is 0 for overlaps with
+            /// sensors.
             pub normal: Vector,
         }
 
@@ -129,7 +132,8 @@ macro_rules! dimension {
             registry.component::<Body>().component::<Collider>();
         }
 
-        /// 物理を 1 回進める。速度を決める処理の後、結果を見る処理の前に置く。
+        /// Advances physics by one tick. Place it after the systems that set velocities and before
+        /// those that look at the results.
         pub fn system<I>() -> System<I> {
             System { name: $state, run: |world, _| step(world) }
         }
@@ -143,7 +147,7 @@ macro_rules! dimension {
         }
 
         impl Physics {
-            /// ゲームの状態を物理に写す。
+            /// Copies the game state into the physics engine.
             fn read(&mut self, world: &World) {
                 let gone: Vec<Entity> = self
                     .links
@@ -245,7 +249,7 @@ macro_rules! dimension {
                 );
             }
 
-            /// 物理の結果をゲームの状態に写す。
+            /// Copies the physics results into the game state.
             fn write(&mut self, world: &mut World) {
                 for (&entity, link) in &mut self.links {
                     let Some(kind) = link.kind else { continue };
@@ -269,7 +273,8 @@ macro_rules! dimension {
                             transform.position = position;
                             transform.rotation = rotation;
                         }
-                        // 行列を経由した誤差で、次の回に「ゲームが動かした」と見なさないようにする。
+                        // Keep the error from going through a matrix from being taken as "the game
+                        // moved it" on the next tick.
                         if let Some(matrix) = world.world_matrix(entity) {
                             let (_, rotation, position) = matrix.to_scale_rotation_translation();
                             link.pose = to_pose(position, rotation);
@@ -285,7 +290,7 @@ macro_rules! dimension {
             }
         }
 
-        /// 最後に物理を進めた時点で、`entity` に触れているもの。
+        /// What was touching `entity` when physics last advanced.
         pub fn touches(world: &World, entity: Entity) -> Vec<Touch> {
             let Some(physics) = world.resource::<Physics>() else { return Vec::new() };
             let Some(link) = physics.links.get(&entity) else { return Vec::new() };
@@ -314,7 +319,8 @@ macro_rules! dimension {
             touches
         }
 
-        /// 下から支えられているか。坂は 45 度まで足場とみなす。跳んで離れていくときは含まない。
+        /// Whether it is supported from below. Slopes of up to 45 degrees count as footing. Not
+        /// true while jumping away.
         pub fn grounded(world: &World, entity: Entity) -> bool {
             let Some(physics) = world.resource::<Physics>() else { return false };
             let velocity = |entity| {
@@ -328,7 +334,8 @@ macro_rules! dimension {
             })
         }
 
-        /// `from` から `direction` へ伸ばした線が最初に当たるものと、そこまでの距離。センサーは通り抜ける。
+        /// The first thing hit by a line extended from `from` towards `direction`, and the distance
+        /// to it. Sensors are passed through.
         pub fn raycast(
             world: &World,
             from: Vector,

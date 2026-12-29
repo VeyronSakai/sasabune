@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 concurrency:
-  # main では実行を取り消さない。次の push は自分の変更しか見ないので、取り消した分が確かめられないまま残る。
+  # Never cancel runs on main. The next push only looks at its own changes, so whatever a cancelled
+  # run covered would stay unchecked.
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
@@ -26,7 +27,7 @@ jobs:
       build-mobile: ${{ steps.filter.outputs.build-mobile }}
       verify: ${{ steps.filter.outputs.verify }}
     steps:
-      # PR の変更は API で調べるので、checkout が要るのは push のときだけ。
+      # PR changes are looked up through the API, so only pushes need a checkout.
       - if: ${{ github.event_name == 'push' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -87,8 +88,8 @@ jobs:
     if: ${{ needs.paths-filter.outputs.verify == 'true' }}
     uses: ./.github/workflows/verify.yml
 
-  # Rulesets の必須チェックにはこのジョブだけを登録する。
-  # 省かれたジョブは「lint / lint」ではなく「lint」と報告されるので、個別に登録するとマージできなくなる。
+  # Register only this job as a required check in Rulesets. A skipped job is reported as "lint"
+  # rather than "lint / lint", so requiring the jobs individually would block merging.
   required-checks:
     needs: [paths-filter, lint, test, build-mobile, verify]
     if: ${{ always() }}

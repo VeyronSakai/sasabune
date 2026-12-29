@@ -17,9 +17,10 @@ use crate::registry::{Component, Resource};
 use crate::scene::{Args, Loader};
 use crate::transform::Transform;
 
-/// すべての状態から求めたハッシュ。同じ状態なら OS や CPU が違っても同じ値になる。
+/// A hash computed from the entire state. The same state gives the same value even on a different
+/// OS or CPU.
 ///
-/// 例外は NaN で、ビットの並びが CPU によって違うことがある。状態に NaN を残さない。
+/// The exception is NaN, whose bit pattern can vary by CPU. Do not leave NaN in the state.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct StateHash(u128);
 
@@ -82,7 +83,7 @@ impl<T: Component> AnyColumn for Column<T> {
         Some(serde_json::to_value(value).unwrap_or_else(|error| error.to_string().into()))
     }
     fn hash(&self, hasher: &mut Xxh3) {
-        // 末尾の空きは過去の経過で変わるので、値のある場所だけを入れる。
+        // Trailing empty slots depend on past history, so include only the slots that have a value.
         for (index, value) in self.0.iter().enumerate() {
             if let Some(value) = value {
                 feed(hasher, &(T::NAME, index as u32, value));
@@ -127,7 +128,8 @@ fn feed(hasher: &mut Xxh3, value: &impl Serialize) {
     hasher.update(&bytes);
 }
 
-/// ゲームの状態のすべて。`step` の結果を左右するものは、入力を除いてここにしか置かない。
+/// The entire state of the game. Apart from the input, anything that affects the result of `step`
+/// lives only here.
 pub struct World {
     tick: u64,
     random: u64,
@@ -135,14 +137,16 @@ pub struct World {
     nodes: Vec<Option<Node>>,
     columns: BTreeMap<&'static str, (TypeId, Box<dyn AnyColumn>)>,
     resources: BTreeMap<&'static str, Box<dyn AnyResource>>,
-    /// シーンのファイルの中で書かれた場所。ルールには影響しないので、ハッシュに入れない。
+    /// Where it was written in the scene file. It does not affect the rules, so it is left out of
+    /// the hash.
     origins: BTreeMap<Entity, String>,
-    /// この回に鳴らす音と、ネイティブへの要求。外へ出すだけで、ゲームからは読めない。
+    /// The sounds to play and the native requests for this tick. They only go out; the game cannot
+    /// read them.
     sounds: Vec<AssetPath>,
     native: Vec<NativeMessage>,
-    /// 読み終えたシーン。実行中には変わらない。
+    /// Scenes already read. They do not change during execution.
     loader: Option<Rc<RefCell<Loader>>>,
-    /// この回の終わりに開くシーン。
+    /// The scene to open at the end of this tick.
     next_scene: Option<(String, Args)>,
 }
 
@@ -193,9 +197,9 @@ impl World {
         self.loader = Some(Rc::new(RefCell::new(loader)));
     }
 
-    /// シーンを置く。`args` は `json!({ "speed": 3 })` のように書く。
+    /// Places a scene. Write `args` like `json!({ "speed": 3 })`.
     ///
-    /// 失敗したら何も置かず、理由を返す。`parent` がすでに消えているときも失敗する。
+    /// On failure, places nothing and returns the reason. Also fails if `parent` is already gone.
     pub fn spawn_scene(
         &mut self,
         path: &str,
@@ -227,10 +231,12 @@ impl World {
         }
     }
 
-    /// この回の処理が終わったら、すべてを消して `path` を開く。同じシーンを開けば、最初からやり直せる。
+    /// Once this tick's processing ends, removes everything and opens `path`. Opening the same
+    /// scene starts over from the beginning.
     ///
-    /// 残るのは経過した回数と乱数だけなので、引き継ぐ値は `args` で渡す。シーンを開けないときは
-    /// panic する。シーンの側の誤りは `check` で先に見つかる。
+    /// Only the number of elapsed ticks and the random number state remain, so pass values to carry
+    /// over in `args`. Panics if the scene cannot be opened. Mistakes in the scene are found
+    /// beforehand by `check`.
     pub fn change_scene(&mut self, path: impl Into<String>, args: Value) {
         let Value::Object(args) = args else {
             panic!("change_scene の引数は JSON のオブジェクトで渡してください");
@@ -254,7 +260,7 @@ impl World {
         assert!(problems.is_empty(), "`{path}` を開けません: {problems:#?}");
     }
 
-    /// 開始から進めた回数。
+    /// The number of ticks advanced since the start.
     pub fn tick(&self) -> u64 {
         self.tick
     }
@@ -268,12 +274,12 @@ impl World {
         self.native.clear();
     }
 
-    /// 音を 1 回鳴らす。
+    /// Plays a sound once.
     pub fn play(&mut self, sound: AssetPath) {
         self.sounds.push(sound);
     }
 
-    /// ネイティブのプラグインに要求を送る。返事は `Devices::native` に届く。
+    /// Sends a request to a native plugin. The reply arrives in `Devices::native`.
     pub fn call_native(&mut self, plugin: impl Into<String>, payload: Value) {
         self.native.push(NativeMessage { plugin: plugin.into(), payload });
     }
@@ -291,13 +297,13 @@ impl World {
         self.resources.insert(T::NAME, Box::new(resource));
     }
 
-    /// 取り出す。使い終わったら `insert_resource` で戻す。
+    /// Takes it out. Put it back with `insert_resource` when done.
     pub fn take_resource<T: Resource>(&mut self) -> Option<T> {
         let resource = self.resources.remove(T::NAME)?;
         resource.into_any().downcast().ok().map(|resource| *resource)
     }
 
-    /// 次の乱数（SplitMix64）。
+    /// The next random number (SplitMix64).
     pub fn random_u64(&mut self) -> u64 {
         self.random = self.random.wrapping_add(0x9e37_79b9_7f4a_7c15);
         let mut z = self.random;
@@ -306,7 +312,7 @@ impl World {
         z ^ (z >> 31)
     }
 
-    /// `parent` がすでに消えていれば `None` を返す。
+    /// Returns `None` if `parent` is already gone.
     pub fn spawn(
         &mut self,
         name: impl Into<String>,
@@ -329,7 +335,7 @@ impl World {
         Some(entity)
     }
 
-    /// 子もまとめて消す。すでに消えていれば `false` を返す。
+    /// Removes the children as well. Returns `false` if it is already gone.
     pub fn despawn(&mut self, entity: Entity) -> bool {
         let Some(node) = self.node(entity) else { return false };
         if let Some(parent) = node.parent.and_then(|parent| self.node_mut(parent)) {
@@ -366,7 +372,7 @@ impl World {
         self.node(entity)?.parent
     }
 
-    /// シーンのファイルの中で書かれた場所。実行中に作ったものにはない。
+    /// Where it was written in the scene file. Entities created during execution have none.
     pub fn origin(&self, entity: Entity) -> Option<&str> {
         self.origins.get(&entity).map(String::as_str)
     }
@@ -375,7 +381,7 @@ impl World {
         self.origins.insert(entity, origin);
     }
 
-    /// 付いているコンポーネントの名前と値。
+    /// The names and values of the attached components.
     pub fn components(&self, entity: Entity) -> BTreeMap<&'static str, Value> {
         if !self.contains(entity) {
             return BTreeMap::new();
@@ -388,7 +394,7 @@ impl World {
         self.node(entity).map_or(&[], |node| &node.children)
     }
 
-    /// 一番上のエンティティからの名前を `/` でつないだパス。
+    /// The names from the topmost entity down, joined with `/`.
     pub fn path(&self, entity: Entity) -> Option<String> {
         let mut node = self.node(entity)?;
         let mut names = vec![node.name.as_str()];
@@ -408,7 +414,7 @@ impl World {
         self.node_mut(entity).map(|node| &mut node.transform)
     }
 
-    /// ワールド空間への変換行列。
+    /// The transform matrix to world space.
     pub fn world_matrix(&self, entity: Entity) -> Option<Mat4> {
         let mut node = self.node(entity)?;
         let mut matrix = node.transform.to_matrix();
@@ -419,7 +425,7 @@ impl World {
         Some(matrix)
     }
 
-    /// エンティティが消えていれば何もせず `false` を返す。
+    /// If the entity is gone, does nothing and returns `false`.
     pub fn insert<T: Component>(&mut self, entity: Entity, component: T) -> bool {
         if !self.contains(entity) {
             return false;
@@ -463,7 +469,7 @@ impl World {
         self.column_mut::<T>()?.get_mut(entity.index as usize)?.as_mut()
     }
 
-    /// `T` を持つエンティティ。順番は常に同じになる。
+    /// The entities that have a `T`. The order is always the same.
     pub fn query<T: Component>(&self) -> impl Iterator<Item = (Entity, &T)> {
         self.column::<T>()
             .into_iter()
@@ -482,7 +488,7 @@ impl World {
         StateHash(hasher.digest128())
     }
 
-    /// 経過した回数と、ルールに影響しない記録を除いたハッシュ。
+    /// A hash that excludes the number of elapsed ticks and records that do not affect the rules.
     pub(crate) fn rule_hash(&self) -> StateHash {
         let mut hasher = Xxh3::new();
         feed(&mut hasher, &(self.random, &self.entities, &self.nodes));
@@ -542,7 +548,7 @@ mod tests {
         assert_eq!(world.query::<Health>().count(), 0);
         assert!(world.spawn("Orphan", Some(parent), Transform::IDENTITY).is_none());
 
-        // 同じ場所が再利用されても、古い ID では触れない。
+        // Even if the same slot is reused, the old ID cannot touch it.
         let reused = world.spawn("New", None, Transform::IDENTITY).unwrap();
         world.insert(reused, Health(9));
         assert!(world.get::<Health>(parent).is_none());

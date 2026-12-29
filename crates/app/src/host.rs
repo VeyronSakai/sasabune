@@ -11,13 +11,13 @@ use crate::native;
 use crate::render::Overlay;
 
 const STEP: f32 = 1.0 / TICKS_PER_SECOND as f32;
-/// 巻き戻し用に状態を残す間隔。
+/// Interval between the states kept for rewinding.
 const SNAPSHOT_INTERVAL: usize = 60;
-/// 処理が遅れたとき、1 枚を描くまでに進める回数の上限。
+/// Maximum number of ticks to advance before drawing a frame when running behind.
 const MAX_STEPS: u32 = 5;
 const BAR_HEIGHT: f32 = 44.0;
 
-/// 窓で動いているゲーム。窓そのものには触れない。
+/// A game running in a window. It never touches the window itself.
 pub(crate) struct Host<G: Game> {
     assets: Assets,
     simulation: Simulation<G>,
@@ -29,7 +29,7 @@ pub(crate) struct Host<G: Game> {
 }
 
 struct Viewer<G: Game> {
-    /// `SNAPSHOT_INTERVAL` 回ごとの状態。
+    /// The state at every `SNAPSHOT_INTERVAL` ticks.
     snapshots: Vec<Simulation<G>>,
     paused: bool,
     seeking: bool,
@@ -68,7 +68,7 @@ impl<G: Game> Host<G> {
         self.devices.safe = safe;
     }
 
-    /// `seconds` の分だけ進める。
+    /// Advances by `seconds`.
     pub fn advance(&mut self, seconds: f32) {
         let playing = self.viewer.as_ref().is_none_or(|viewer| !viewer.paused);
         if playing {
@@ -83,7 +83,7 @@ impl<G: Game> Host<G> {
         }
     }
 
-    /// 裏に回っている間は音楽を止める。
+    /// Pauses the music while in the background.
     pub fn suspend(&mut self) {
         if let Some(audio) = &mut self.audio {
             audio.follow_music(self.simulation.world(), &self.assets, false);
@@ -103,7 +103,7 @@ impl<G: Game> Host<G> {
         if let Some(audio) = &mut self.audio {
             audio.play_requests(world, &self.assets);
         }
-        // 見直しているだけのときに、広告などをもう一度出さない。
+        // Do not show ads and the like again when merely looking back.
         if live {
             world.requests().1.iter().for_each(native::send);
         }
@@ -128,7 +128,7 @@ impl<G: Game> Host<G> {
         }
     }
 
-    /// `position` は UI の単位。押したままの移動では `phase` を `Held` にする。
+    /// `position` is in UI units. For movement while pressed, set `phase` to `Held`.
     pub fn pointer(&mut self, id: u64, phase: Phase, position: Vec2) {
         if self.viewer_pointer(phase, position) {
             return;
@@ -147,7 +147,7 @@ impl<G: Game> Host<G> {
         }
     }
 
-    /// ビューアの操作なら処理して `true` を返す。
+    /// If this is a viewer control, handles it and returns `true`.
     fn viewer_pointer(&mut self, phase: Phase, position: Vec2) -> bool {
         let bar = self.bar();
         let Some(viewer) = &mut self.viewer else { return false };
@@ -182,7 +182,7 @@ impl<G: Game> Host<G> {
         self.seek((ratio * self.inputs.len() as f32).round() as usize);
     }
 
-    /// 記録した入力の、`tick` 回進めた時点に移る。
+    /// Moves to the point where the recorded input has been advanced by `tick` ticks.
     pub fn seek(&mut self, tick: usize) {
         let tick = tick.min(self.inputs.len());
         let Some(viewer) = &mut self.viewer else { return };
@@ -199,7 +199,7 @@ impl<G: Game> Host<G> {
         self.behind = 0.0;
     }
 
-    /// 1 回分だけ動かす。負なら戻す。
+    /// Moves by a single tick, backwards if negative.
     pub fn nudge(&mut self, by: isize) {
         let Some(viewer) = &mut self.viewer else { return };
         viewer.paused = true;
@@ -259,7 +259,7 @@ impl<G: Game> Host<G> {
         overlays
     }
 
-    /// 選んだものの、場所と中身。
+    /// Where the selected entity is and what it contains.
     fn summary(&self, entity: Entity) -> String {
         let world = self.world();
         let path = world.path(entity).unwrap_or_default();
@@ -289,7 +289,7 @@ struct Bar {
     timeline: Area,
 }
 
-/// この位置に見えている一番手前のもの。モデルは大きさ 1 の箱として調べる。
+/// The frontmost thing visible at this position. Models are tested as boxes of size 1.
 fn pick(world: &World, devices: &Devices, position: Vec2) -> Option<Entity> {
     let ui = layout(world, devices.safe)
         .into_iter()

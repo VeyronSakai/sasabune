@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
-/// エンティティの ID。削除された場所が再利用されても、世代が違うので古い ID は無効のままになる。
+/// An entity ID. Even if the slot of a deleted entity is reused, the generation differs, so old IDs
+/// stay invalid.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Entity {
     pub(crate) index: u32,
@@ -8,7 +9,8 @@ pub struct Entity {
 }
 
 impl Entity {
-    /// 1 つの数にまとめる。物理エンジンなど、数しか持てない相手に渡すときに使う。
+    /// Packs the ID into a single number. Used to hand it to things that can only hold a number,
+    /// such as the physics engine.
     pub fn to_bits(self) -> u64 {
         u64::from(self.generation) << 32 | u64::from(self.index)
     }
@@ -20,7 +22,7 @@ impl Entity {
 
 #[derive(Clone, Debug, Default, Serialize)]
 pub(crate) struct Entities {
-    /// 偶数の世代は未使用、奇数の世代は使用中。
+    /// Even generations are unused, odd generations are in use.
     generations: Vec<u32>,
     free: Vec<u32>,
 }
@@ -43,7 +45,8 @@ impl Entities {
         }
         let generation = &mut self.generations[entity.index as usize];
         *generation += 1;
-        // 世代を使い切った場所は再利用しない。古い ID が再び有効になるのを防ぐ。
+        // Do not reuse a slot that has run out of generations. This keeps old IDs from becoming
+        // valid again.
         if *generation < u32::MAX - 1 {
             self.free.push(entity.index);
         }
@@ -69,7 +72,8 @@ impl Entities {
 mod proofs {
     use super::*;
 
-    /// どんな世代から始めても、削除した ID は、同じ場所が再利用されたあとも無効のままになる。
+    /// Whatever generation it starts from, a deleted ID stays invalid even after its slot is
+    /// reused.
     #[kani::proof]
     #[kani::unwind(4)]
     fn 削除した_id_は再び有効にならない() {
@@ -88,7 +92,8 @@ mod proofs {
         assert!(entities.contains(new));
     }
 
-    /// 作られていない ID を含む、どんな ID を渡しても panic せず、使用中のものだけを有効とみなす。
+    /// Given any ID, including ones never created, does not panic and treats only those in use as
+    /// valid.
     #[kani::proof]
     #[kani::unwind(4)]
     fn どんな_id_でも_panic_しない() {

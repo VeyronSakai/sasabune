@@ -1,4 +1,5 @@
-//! 期待するハッシュは macOS (arm64) で作った。ほかの環境で通れば、物理の計算まで一致している。
+//! The expected hashes were generated on macOS (arm64). If this passes elsewhere, even the physics
+//! calculations match.
 
 use engine::glam::{Quat, Vec3};
 use engine::{Component, Entity, System, Transform, World};
@@ -60,7 +61,7 @@ mod d2 {
         assert_eq!(hit, floor);
         assert!((distance - 2.0).abs() < 1e-3);
 
-        // 跳んだ直後は、まだ重なりが残っていても、接地とみなさない。
+        // Right after jumping, it does not count as grounded even if some overlap remains.
         world.get_mut::<Body>(ball).unwrap().velocity = [0.0, 11.0];
         steps(&mut world, &system(), 1);
         assert!(!grounded(&world, ball));

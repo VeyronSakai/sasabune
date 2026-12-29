@@ -1,6 +1,8 @@
-//! iOS と Android への出力。`target/mobile/<ゲーム>/` に Xcode と Gradle のプロジェクトを作ってビルドする。
+//! Export to iOS and Android. Creates and builds Xcode and Gradle projects in
+//! `target/mobile/<game>/`.
 //!
-//! プロジェクトは毎回作り直すので、設定は `games/<ゲーム>/mobile.json` と `plugins/` に書く。
+//! The projects are recreated every time, so put settings in `games/<game>/mobile.json` and
+//! `plugins/`.
 
 use std::collections::BTreeSet;
 use std::env;
@@ -18,38 +20,38 @@ const ANDROID_MIN_SDK: u32 = 28;
 const ANDROID_SDK: u32 = 36;
 const IOS_MIN: &str = "15.0";
 
-/// `games/<ゲーム>/mobile.json` の内容。
+/// The contents of `games/<game>/mobile.json`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Settings {
-    /// ホーム画面に出る名前。
+    /// The name shown on the home screen.
     name: String,
-    /// ストアでアプリを見分ける名前。例: `com.example.game`
+    /// The name that identifies the app in the stores. Example: `com.example.game`
     id: String,
     version: String,
     build: u32,
     #[serde(default)]
     landscape: bool,
-    /// 1024x1024 の PNG。ゲームのフォルダからのパス。
+    /// A 1024x1024 PNG. The path is relative to the game's folder.
     icon: Option<String>,
-    /// Apple の開発チームの ID。実機に入れるときに要る。
+    /// The Apple development team ID. Needed to install on a device.
     ios_team: Option<String>,
-    /// エンジンのフォルダから見た、プラグインのフォルダ。
+    /// Plugin folders, relative to the engine's folder.
     #[serde(default)]
     plugins: Vec<String>,
-    /// `Info.plist` に足す項目。
+    /// Entries to add to `Info.plist`.
     #[serde(default)]
     ios_info: Map<String, Value>,
-    /// `AndroidManifest.xml` に足す `meta-data`。
+    /// `meta-data` to add to `AndroidManifest.xml`.
     #[serde(default)]
     android_meta_data: Map<String, Value>,
 }
 
-/// `plugins/<名前>/plugin.json` の内容。
+/// The contents of `plugins/<name>/plugin.json`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Plugin {
-    /// `World::call_native` に渡す名前。
+    /// The name passed to `World::call_native`.
     name: String,
     ios: Option<IosPlugin>,
     android: Option<AndroidPlugin>,
@@ -77,7 +79,7 @@ struct SwiftPackage {
 #[serde(deny_unknown_fields)]
 struct AndroidPlugin {
     class: String,
-    /// `group:name:version` の形。
+    /// In the form `group:name:version`.
     #[serde(default)]
     dependencies: Vec<String>,
 }
@@ -119,7 +121,7 @@ pub fn build(root: &Path, platform: &str, game: &str, options: &[&str]) -> Resul
 }
 
 impl Build<'_> {
-    /// 生成するファイルにそのまま書くものは、形を確かめておく。
+    /// Validate the format of anything written verbatim into generated files.
     fn check_settings(&self) -> Result<()> {
         let word = |text: &str| {
             !text.is_empty() && text.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
@@ -154,7 +156,7 @@ impl Build<'_> {
         Ok(output)
     }
 
-    /// ゲームのライブラリを作り、できたファイルの場所を返す。
+    /// Builds the game's library and returns the location of the resulting file.
     fn cargo(
         &self,
         target: &str,
@@ -232,7 +234,7 @@ impl Build<'_> {
         command.arg("-project").arg(&project).args(["-scheme", "App", "-quiet"]);
         command.args(["-configuration", configuration, "-sdk", platform, "-derivedDataPath"]);
         command.arg(output.join("build")).arg("build");
-        // macOS 用の部品も作る cargo とは、使う Xcode を分けられるようにする。
+        // Allow using a different Xcode from cargo, which also builds parts for macOS.
         if let Some(xcode) = env::var_os("IOS_DEVELOPER_DIR") {
             command.env("DEVELOPER_DIR", xcode);
         }
@@ -295,7 +297,7 @@ impl Build<'_> {
                 );
             }
         }
-        // `native-static-libs` が挙げるもの。
+        // What `native-static-libs` lists.
         let frameworks = [
             "AudioToolbox",
             "AVFAudio",
@@ -338,7 +340,7 @@ impl Build<'_> {
             ("AR_aarch64_linux_android", "llvm-ar".into()),
         ]
         .map(|(name, tool)| (name.to_owned(), tools.join(tool).into_os_string()));
-        // Google Play は 16 KB 単位のメモリに対応していることを求める。
+        // Google Play requires support for 16 KB memory pages.
         let library = self.cargo(
             "aarch64-linux-android",
             "cdylib",
@@ -496,7 +498,7 @@ fn android_sdk() -> Result<PathBuf> {
         .ok_or_else(|| "Android SDK が見つかりません。ANDROID_HOME に場所を指定してください".into())
 }
 
-/// NDK の、コンパイラなどが入ったフォルダ。
+/// The NDK folder that contains the compiler and other tools.
 fn android_ndk(sdk: &Path) -> Result<PathBuf> {
     let newest = || {
         let entries = fs::read_dir(sdk.join("ndk")).ok()?;
@@ -529,7 +531,7 @@ fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T> {
     serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))
 }
 
-/// 生成したものを置くフォルダを空にする。
+/// Empties the folder that holds the generated files.
 fn fresh(dir: &Path) -> Result<()> {
     if dir.exists() {
         fs::remove_dir_all(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
@@ -537,7 +539,7 @@ fn fresh(dir: &Path) -> Result<()> {
     fs::create_dir_all(dir).map_err(|error| format!("{}: {error}", dir.display()))
 }
 
-/// 内容が同じなら書かない。書くと、変わっていないものまでビルドし直される。
+/// Does not write if the contents are the same. Writing would cause unchanged things to be rebuilt.
 fn write(path: &Path, text: &str) -> Result<()> {
     if fs::read_to_string(path).is_ok_and(|current| current == text) {
         return Ok(());
@@ -562,7 +564,7 @@ fn copy_dir(from: &Path, to: &Path) -> Result<()> {
     files.iter().try_for_each(|file| copy(&from.join(file), &to.join(file)))
 }
 
-/// `Assets::open` と同じく、`.` で始まるものは除く。
+/// Like `Assets::open`, excludes anything starting with `.`.
 fn list(dir: &Path, prefix: &str, files: &mut Vec<String>) -> Result<()> {
     let fail = |error: std::io::Error| format!("{}: {error}", dir.display());
     for entry in fs::read_dir(dir).map_err(fail)? {

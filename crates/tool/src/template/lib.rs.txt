@@ -27,7 +27,7 @@ impl Game for Main {
     }
 }
 
-/// 1 回分の入力。記録と再生に使うので、これだけでゲームが進むようにする。
+/// The input for one tick. It is used for recording and replaying, so it alone must drive the game.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(crate = "engine::serde", default)]
 pub struct Input {
@@ -38,7 +38,7 @@ pub struct Input {
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "engine::serde")]
 pub struct Player {
-    /// 1 回に進む距離。
+    /// The distance moved per tick.
     pub speed: f32,
 }
 

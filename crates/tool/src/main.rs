@@ -1,4 +1,4 @@
-//! ゲームの外側の作業をするコマンド。ゲームそのものの操作は、各ゲームの実行ファイルが行う。
+//! Commands for work outside the game itself. Each game's executable handles operating the game.
 
 mod mcp;
 mod mobile;

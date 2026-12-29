@@ -26,7 +26,8 @@ impl Component for Presses {
     const RECORD_ONLY: bool = true;
 }
 
-/// 足すか、そのまま待つかを選ぶ。`CHEAT` なら、記録のはずの `Presses` がルールに影響する。
+/// Chooses between adding and just waiting. With `CHEAT`, `Presses`, which should only be a record,
+/// affects the rules.
 struct Count<const CHEAT: bool>;
 
 impl<const CHEAT: bool> Game for Count<CHEAT> {

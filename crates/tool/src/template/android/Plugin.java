@@ -4,11 +4,11 @@ import android.app.Activity;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** ネイティブの SDK を呼ぶもの。{@code plugins/<名前>/android} に置く。 */
+/** Calls a native SDK. Place it in {@code plugins/<name>/android}. */
 public interface Plugin {
-    /** 画面ができたときに 1 回呼ばれる。 */
+    /** Called once when the screen is created. */
     void start(Activity activity);
 
-    /** ゲームが {@code World::call_native} で送った要求を受け取る。UI スレッドで呼ばれる。 */
+    /** Receives requests the game sent with {@code World::call_native}. Called on the UI thread. */
     void call(JSONObject payload) throws JSONException;
 }

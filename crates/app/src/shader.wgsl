@@ -1,9 +1,9 @@
 struct Globals {
     view_projection: mat4x4f,
     light_projection: mat4x4f,
-    // xyz は光の来る向き、w は影を付けるなら 1。
+    // xyz is the direction the light comes from, and w is 1 if shadows are cast.
     sun: vec4f,
-    // xyz は光の色、w は光の当たらない面の明るさ。
+    // xyz is the color of the light, and w is the brightness of unlit faces.
     light: vec4f,
 }
 
@@ -13,7 +13,7 @@ struct Globals {
 @group(2) @binding(0) var shadow_map: texture_depth_2d;
 @group(2) @binding(1) var shadow_sampler: sampler_comparison;
 
-// 画面が sRGB の変換をしないとき（Android の OpenGL ES など）は、ここで変換する。
+// When the surface does not convert to sRGB (such as OpenGL ES on Android), convert here.
 override ENCODE: bool = false;
 
 fn output(color: vec4f) -> vec4f {
@@ -52,7 +52,7 @@ fn mesh_vertex(in: MeshIn) -> MeshOut {
     let a = matrix[0].xyz;
     let b = matrix[1].xyz;
     let c = matrix[2].xyz;
-    // 拡大率が軸ごとに違っても、法線が面に垂直になるようにする。
+    // Keep normals perpendicular to the surface even when the scale differs per axis.
     let normals = mat3x3f(cross(b, c), cross(c, a), cross(a, b));
     let handed = sign(dot(a, cross(b, c)));
     var out: MeshOut;
@@ -60,7 +60,7 @@ fn mesh_vertex(in: MeshIn) -> MeshOut {
     out.normal = normals * in.normal * handed;
     out.uv = in.uv;
     out.color = in.color;
-    // 面が自分の影で縞にならないように、影の画像の 2 画素分だけ面から離して調べる。
+    // To avoid striping from self-shadowing, sample two shadow map texels away from the surface.
     let across = vec3f(globals.light_projection[0].x, globals.light_projection[1].x, globals.light_projection[2].x);
     let texel = 2.0 / (f32(textureDimensions(shadow_map).x) * length(across));
     let light = globals.light_projection * vec4f(world.xyz + normalize(out.normal) * texel * 2.0, 1.0);

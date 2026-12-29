@@ -27,7 +27,7 @@ xxhash-rust = { version = "0.8", features = ["xxh3"] }
 unsafe_code = "deny"
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
 
-# 依存ライブラリは滅多に作り直さないので、開発中も最適化する。
+# Dependencies are rarely rebuilt, so optimize them during development too.
 [profile.dev]
 debug = "line-tables-only"
 opt-level = 1

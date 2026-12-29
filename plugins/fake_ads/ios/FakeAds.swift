@@ -1,6 +1,6 @@
 import UIKit
 
-/// 広告の SDK の代わりに、確認のための画面を出す。本物の SDK も同じ形でつなぐ。
+/// Shows a confirmation screen in place of an ad SDK. Real SDKs are connected the same way.
 final class FakeAds: EnginePlugin {
     func call(_ payload: [String: Any]) {
         guard payload["show"] as? String == "rewarded" else {

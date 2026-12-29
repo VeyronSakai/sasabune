@@ -1,16 +1,16 @@
 import UIKit
 
-/// ネイティブの SDK を呼ぶもの。`plugins/<名前>/ios` に置く。
+/// Calls a native SDK. Place it in `plugins/<name>/ios`.
 protocol EnginePlugin: AnyObject {
     init()
-    /// ゲームが `World::call_native` で送った要求を受け取る。メインスレッドで呼ばれる。
+    /// Receives requests the game sent with `World::call_native`. Called on the main thread.
     func call(_ payload: [String: Any])
 }
 
 enum Engine {
     static let plugins: [String: EnginePlugin] = makePlugins()
 
-    /// ゲームに返事を届ける。どのスレッドから呼んでもよい。
+    /// Delivers a reply to the game. May be called from any thread.
     static func reply(_ plugin: String, _ payload: [String: Any]) {
         guard let data = try? JSONSerialization.data(withJSONObject: payload),
             let text = String(data: data, encoding: .utf8)
@@ -18,7 +18,7 @@ enum Engine {
         engine_deliver(plugin, text)
     }
 
-    /// 広告などを上に出すための画面。
+    /// The screen on top of which ads and the like are shown.
     static var viewController: UIViewController? {
         let windows = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }.flatMap(\.windows)

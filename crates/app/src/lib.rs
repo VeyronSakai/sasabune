@@ -1,4 +1,4 @@
-//! 描画、音、窓、ビューア。
+//! Rendering, audio, windowing and the viewer.
 
 mod audio;
 mod host;
@@ -38,12 +38,13 @@ impl<G: Game> Screen<G> for App {
     }
 }
 
-/// ゲームの `main` から呼ぶ。`assets` は `--assets` がないときに使うフォルダ。
+/// Call this from the game's `main`. `assets` is the folder to use when `--assets` is not given.
 pub fn main<G: Game>(assets: &str) -> ExitCode {
     engine::cli::main_with::<G>(assets, Some(&App))
 }
 
-/// iOS と Android でゲームを始める入り口を作る。ゲームの `lib.rs` に 1 回だけ書く。
+/// Creates the entry points that start the game on iOS and Android. Write it once in the game's
+/// `lib.rs`.
 #[macro_export]
 macro_rules! mobile {
     ($game:ty) => {

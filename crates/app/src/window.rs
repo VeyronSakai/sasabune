@@ -16,7 +16,7 @@ use crate::host::Host;
 use crate::render::{Renderer, Scene};
 use crate::shot::{connect, instance};
 
-/// マウスに付ける番号。指の番号とは重ならない。
+/// The number given to the mouse. It never clashes with finger numbers.
 const MOUSE: u64 = u64::MAX;
 
 struct Screen {
@@ -34,7 +34,7 @@ struct Handler<G: Game> {
     failure: Option<Failure>,
 }
 
-/// 窓を開き、閉じられるまで動かす。
+/// Opens a window and runs until it is closed.
 pub(crate) fn run<G: Game>(
     host: Host<G>,
     event_loop: EventLoop<()>,
@@ -51,7 +51,7 @@ pub(crate) fn run<G: Game>(
 impl Screen {
     fn open(event_loop: &ActiveEventLoop, title: &str) -> Result<Self, String> {
         let mut attributes = Window::default_attributes().with_title(title);
-        // iOS では大きさを指定すると画面からはみ出す。
+        // On iOS, specifying a size makes the window overflow the screen.
         if !cfg!(target_os = "ios") {
             attributes = attributes.with_inner_size(LogicalSize::new(450.0, 800.0));
         }
@@ -84,7 +84,7 @@ impl Screen {
         Vec2::new(self.config.width as f32, self.config.height as f32)
     }
 
-    /// UI の 1 単位あたりのピクセル数。
+    /// Pixels per UI unit.
     fn density(&self) -> f32 {
         self.pixels().min_element() / UI_SHORT_SIDE
     }
@@ -166,7 +166,7 @@ impl<G: Game> ApplicationHandler for Handler<G> {
     }
 
     fn suspended(&mut self, _: &ActiveEventLoop) {
-        // Android では、裏に回ると窓が使えなくなる。
+        // On Android, the window becomes unusable when the app goes to the background.
         if cfg!(target_os = "android") {
             self.screen = None;
         }
@@ -216,12 +216,12 @@ impl<G: Game> ApplicationHandler for Handler<G> {
     }
 }
 
-/// 描く範囲。iOS の `inner_size` はノッチなどを除いた範囲を返す。
+/// The area to draw. On iOS, `inner_size` returns the area excluding the notch and the like.
 fn full_size(window: &Window) -> PhysicalSize<u32> {
     if cfg!(target_os = "ios") { window.outer_size() } else { window.inner_size() }
 }
 
-/// ノッチなどに隠れる幅。左、上、右、下の順のピクセル数。
+/// Widths hidden by the notch and the like, in pixels: left, top, right, bottom.
 fn insets(window: &Window) -> [f32; 4] {
     if cfg!(target_os = "ios") {
         let (outer, inner) = (window.outer_size(), window.inner_size());
@@ -240,7 +240,7 @@ fn platform_insets(window: &Window) -> [f32; 4] {
     use winit::platform::android::WindowExtAndroid;
     let (size, content) = (window.inner_size(), window.content_rect());
     let (width, height) = (size.width as i32, size.height as i32);
-    // 起動した直後は、まだ範囲が分からず 0 が返る。
+    // Right after launch the area is not known yet and 0 is returned.
     if content.right <= content.left || content.bottom <= content.top {
         return [0.0; 4];
     }
@@ -263,7 +263,7 @@ fn to_key(code: KeyCode) -> Option<Key> {
         KeyCode::Enter => Key::Enter,
         KeyCode::Escape => Key::Escape,
         other => {
-            // `KeyA` や `Digit1` の最後の 1 文字を使う。
+            // Use the last character of names like `KeyA` and `Digit1`.
             let name = format!("{other:?}");
             let (_, last) = name.split_at_checked(name.len() - 1)?;
             let known = name == format!("Key{last}") || name == format!("Digit{last}");
