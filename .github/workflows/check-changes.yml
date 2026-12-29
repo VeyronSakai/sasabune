@@ -1,0 +1,88 @@
+name: Check Changes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  # main では実行を取り消さない。次の push は自分の変更しか見ないので、取り消した分が確かめられないまま残る。
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  paths-filter:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      lint: ${{ steps.filter.outputs.lint }}
+      test: ${{ steps.filter.outputs.test }}
+      build-mobile: ${{ steps.filter.outputs.build-mobile }}
+      verify: ${{ steps.filter.outputs.verify }}
+    steps:
+      # PR の変更は API で調べるので、checkout が要るのは push のときだけ。
+      - if: github.event_name == 'push'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            lint:
+              - ".github/workflows/check-changes.yml"
+              - ".github/workflows/lint.yml"
+              - "Cargo.*"
+              - "clippy.toml"
+              - "rustfmt.toml"
+              - "crates/**"
+              - "games/*/Cargo.toml"
+              - "games/*/src/**"
+              - "games/*/tests/**"
+            test:
+              - ".github/workflows/check-changes.yml"
+              - ".github/workflows/test.yml"
+              - "Cargo.*"
+              - "crates/**"
+              - "games/**"
+            build-mobile:
+              - ".github/workflows/check-changes.yml"
+              - ".github/workflows/build-mobile.yml"
+              - "Cargo.*"
+              - "crates/*/Cargo.toml"
+              - "crates/*/src/**"
+              - "games/*/Cargo.toml"
+              - "games/jumper/assets/**"
+              - "games/jumper/mobile.json"
+              - "games/jumper/src/**"
+              - "plugins/**"
+            verify:
+              - ".github/workflows/check-changes.yml"
+              - ".github/workflows/verify.yml"
+              - "Cargo.*"
+              - "crates/engine/Cargo.toml"
+              - "crates/engine/src/**"
+
+  lint:
+    needs: paths-filter
+    if: needs.paths-filter.outputs.lint == 'true'
+    uses: ./.github/workflows/lint.yml
+
+  test:
+    needs: paths-filter
+    if: needs.paths-filter.outputs.test == 'true'
+    uses: ./.github/workflows/test.yml
+
+  build-mobile:
+    needs: paths-filter
+    if: needs.paths-filter.outputs.build-mobile == 'true'
+    uses: ./.github/workflows/build-mobile.yml
+
+  verify:
+    needs: paths-filter
+    if: needs.paths-filter.outputs.verify == 'true'
+    uses: ./.github/workflows/verify.yml
