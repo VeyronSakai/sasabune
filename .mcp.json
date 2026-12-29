@@ -3,6 +3,40 @@
     "engine": {
       "command": "cargo",
       "args": ["run", "--quiet", "--package", "engine-tool", "--", "mcp"]
+    },
+    "rustrover": {
+      "type": "stdio",
+      "command": "bash",
+      "args": [
+        "-c",
+        "eval \"$(printf '%s\\n' \"$@\")\"",
+        "rustrover-mcp",
+        "target=$CLAUDE_PROJECT_DIR",
+        "# レビューなどで worktree の RustRover につなぐときは、.claude/rustrover-target にその worktree のパスを書く",
+        "pinned=",
+        "[ -s \"$CLAUDE_PROJECT_DIR/.claude/rustrover-target\" ] && { target=$(head -n 1 \"$CLAUDE_PROJECT_DIR/.claude/rustrover-target\"); pinned=1; }",
+        "pid=",
+        "for i in $(pgrep -x rustrover); do",
+        "  case $(ps -o command= -p \"$i\") in",
+        "    *\" $target\"|*\" $target/\"*) pid=$i; break ;;",
+        "    */.claude/worktrees/*) ;;",
+        "    # つなぎ先を指したときと worktree では、そのフォルダを開いた RustRover だけにつなぐ。ほかのプロジェクトの RustRover につなぐと、違うファイルを読む",
+        "    *) case \"$pinned$CLAUDE_PROJECT_DIR\" in 1*|*/.claude/worktrees/*) ;; *) pid=${pid:-$i} ;; esac ;;",
+        "  esac",
+        "done",
+        "[ -n \"$pid\" ] || { echo 'このプロジェクトを開いている RustRover がありません' >&2; exit 1; }",
+        "R=$(dirname \"$(dirname \"$(ps -o comm= -p \"$pid\")\")\")",
+        "for p in $(lsof -nP -a -p \"$pid\" -iTCP -sTCP:LISTEN -Fn | awk -F: '/^n/{print $NF}'); do",
+        "  case $(curl -s -m 0.5 -o /dev/null -w '%{content_type}' \"http://127.0.0.1:$p/sse\") in",
+        "    text/event-stream*)",
+        "      export IJ_MCP_SERVER_PORT=$p IJ_MCP_SERVER_PROJECT_PATH=\"$target\"",
+        "      exec \"$R/jbr/Contents/Home/bin/java\" -classpath \"$R/plugins/mcpserver-plugin/lib/*:$R/lib/*\" com.intellij.mcpserver.stdio.McpStdioRunnerKt",
+        "      ;;",
+        "  esac",
+        "done",
+        "echo 'RustRover の MCP サーバーが見つかりません' >&2",
+        "exit 1"
+      ]
     }
   }
 }
