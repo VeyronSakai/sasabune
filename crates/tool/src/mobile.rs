@@ -260,6 +260,13 @@ impl Build<'_> {
             "CFBundleShortVersionString": self.settings.version,
             "CFBundleVersion": self.settings.build.to_string(),
             "LSRequiresIPhoneOS": true,
+            // Apps built with the iOS 27 SDK crash at launch without this.
+            "UIApplicationSceneManifest": {
+                "UIApplicationSupportsMultipleScenes": false,
+                "UISceneConfigurations": {
+                    "UIWindowSceneSessionRoleApplication": [{ "UISceneConfigurationName": "Default" }],
+                },
+            },
             "UILaunchScreen": {},
             "UIRequiresFullScreen": true,
             "UIStatusBarHidden": true,
