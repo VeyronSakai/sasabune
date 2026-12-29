@@ -27,6 +27,44 @@ enum Engine {
     }
 }
 
+/// Moves the window created by winit 0.30 into the scene. A window outside a scene is not shown.
+enum SceneWindows {
+    private static var waiting: [UIWindow] = []
+    private static var observers: [NSObjectProtocol] = []
+
+    /// Call this before `game_main`. winit creates its window before the scene connects.
+    static func start() {
+        let center = NotificationCenter.default
+        observers = [
+            center.addObserver(forName: UIWindow.didBecomeVisibleNotification, object: nil, queue: nil) {
+                guard let window = $0.object as? UIWindow, window.windowScene == nil else { return }
+                waiting.append(window)
+                attach()
+            },
+            center.addObserver(forName: UIScene.willConnectNotification, object: nil, queue: nil) { _ in
+                attach()
+            },
+        ]
+    }
+
+    private static func attach() {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let scene = scenes.first(where: { $0.session.role == .windowApplication }) else { return }
+        let windows = waiting
+        waiting = []
+        for window in windows {
+            // Set the scene before the controller, or landscape games may keep a portrait safe area.
+            let controller = window.rootViewController
+            window.rootViewController = nil
+            window.windowScene = scene
+            window.frame = scene.coordinateSpace.bounds
+            window.rootViewController = controller
+            window.makeKeyAndVisible()
+        }
+    }
+}
+
+SceneWindows.start()
 _ = Engine.plugins
 engine_set_handler { plugin, payload in
     guard let plugin, let payload else { return }
