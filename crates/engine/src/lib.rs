@@ -1,4 +1,4 @@
-//! 描画を持たない、再現できるシミュレーションの中核。
+//! The core of a reproducible simulation, without rendering.
 
 mod assets;
 mod check;

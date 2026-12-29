@@ -3,7 +3,7 @@ use std::fmt;
 use serde::de::{self, Deserialize, DeserializeOwned, Deserializer, MapAccess, SeqAccess, Visitor};
 use serde_json::{Map, Value};
 
-/// 同じキーの重複をエラーにする JSON の値。serde_json は後の値で黙って上書きする。
+/// A JSON value that rejects duplicate keys. serde_json silently overwrites with the later value.
 struct Strict(Value);
 
 impl<'de> Deserialize<'de> for Strict {
@@ -62,13 +62,14 @@ pub(crate) fn parse(text: &str) -> Result<Value, serde_json::Error> {
     serde_json::from_str(text).map(|Strict(value)| value)
 }
 
-/// 読めなかった場所と理由。
+/// Where reading failed and why.
 pub(crate) struct ReadError {
     pub at: String,
     pub message: String,
 }
 
-/// 型に読み込む。型にない項目は、型の側で指定していなくてもエラーにする。
+/// Reads into a type. Fields the type does not have are errors, even if the type itself does not
+/// ask for that.
 pub(crate) fn read<T: DeserializeOwned>(value: &Value) -> Result<T, ReadError> {
     let mut unknown = None;
     let mut track = serde_path_to_error::Track::new();
@@ -87,7 +88,7 @@ pub(crate) fn read<T: DeserializeOwned>(value: &Value) -> Result<T, ReadError> {
     }
 }
 
-/// 場所の表記をつなぐ。
+/// Joins location notations.
 pub(crate) fn join(base: &str, child: &str) -> String {
     if base.is_empty() || child.is_empty() || child.starts_with('[') {
         format!("{base}{child}")

@@ -1,7 +1,7 @@
-//! MCP サーバー。1 行に 1 つの JSON-RPC を読み書きする。
+//! The MCP server. Reads and writes one JSON-RPC message per line.
 //!
-//! どの道具もゲームの実行ファイルか cargo を呼ぶだけにする。毎回 `cargo run` を通すので、
-//! ソースを変えた後でも、サーバーを起動し直さずに新しい内容で動く。
+//! Every tool only calls the game's executable or cargo. They go through `cargo run` each time, so
+//! source changes take effect without restarting the server.
 
 use std::io::{BufRead, Write};
 use std::path::Path;
@@ -36,7 +36,7 @@ fn failure(id: Value, code: i32, message: &str) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
 }
 
-/// 通知には返事をしない。
+/// Notifications get no reply.
 fn answer(root: &Path, request: &Value) -> Option<Value> {
     let id = request.get("id")?.clone();
     let params = &request["params"];
@@ -69,7 +69,7 @@ fn answer(root: &Path, request: &Value) -> Option<Value> {
     Some(json!({ "jsonrpc": "2.0", "id": id, "result": result }))
 }
 
-/// 実行の進め方を決める引数。CLI の同じ名前の指定に変わる。
+/// Arguments that decide how a run advances. They become the CLI options of the same names.
 const PROGRESS: [(&str, &str, &str); 5] = [
     ("scene", "string", "開くシーン。省くとゲームの最初のシーン"),
     ("seed", "integer", "乱数の種。省くと 0"),
@@ -217,7 +217,7 @@ fn call(root: &Path, name: &str, arguments: &Map<String, Value>) -> Result<Conte
 }
 
 fn run(mut command: Command) -> Result<(bool, String, String), String> {
-    // 標準入力はクライアントとの通信に使っているので、子には渡さない。
+    // Standard input is used to communicate with the client, so do not pass it to the child.
     let output = command.stdin(Stdio::null()).output().map_err(|error| error.to_string())?;
     let read = |bytes: Vec<u8>| String::from_utf8_lossy(&bytes).into_owned();
     Ok((output.status.success(), read(output.stdout), read(output.stderr)))

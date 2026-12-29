@@ -1,8 +1,8 @@
-//! ネイティブの SDK とのやり取り。
+//! Communication with native SDKs.
 //!
-//! ゲームが `World::call_native` で送った要求を、端末側で登録した処理に渡す。端末側からの返事は、
-//! 次の回の `Devices::native` としてゲームに届く。返事は `Game::input` で入力に変えるので、記録と再生に
-//! SDK は要らない。
+//! Requests the game sends with `World::call_native` are passed to the handler registered on the
+//! device side. Replies from the device reach the game as `Devices::native` on the next tick.
+//! `Game::input` turns replies into input, so recording and replaying need no SDK.
 
 use std::sync::Mutex;
 
@@ -14,15 +14,16 @@ type Handler = Box<dyn Fn(&NativeMessage) + Send>;
 static HANDLER: Mutex<Option<Handler>> = Mutex::new(None);
 static RECEIVED: Mutex<Vec<NativeMessage>> = Mutex::new(Vec::new());
 
-/// 要求を受け取る処理を登録する。
+/// Registers the handler that receives requests.
 pub fn set_handler(handler: impl Fn(&NativeMessage) + Send + 'static) {
     *HANDLER.lock().unwrap_or_else(|error| error.into_inner()) = Some(Box::new(handler));
 }
 
-/// パソコンで動かすときに SDK の代わりに返事をする処理を登録する。
+/// Registers a handler that replies in place of the SDK when running on a computer.
 ///
-/// `answer` の返した値を同じプラグインからの返事としてゲームに届ける。知らない要求には `None` を返す。
-/// iOS と Android はゲームの `main` を通らないので、`main` で登録すればパソコンだけで働く。
+/// The value returned by `answer` is delivered to the game as a reply from the same plugin. Return
+/// `None` for unknown requests. iOS and Android do not go through the game's `main`, so a handler
+/// registered in `main` only takes effect on computers.
 pub fn stand_in(answer: impl Fn(&NativeMessage) -> Option<Value> + Send + 'static) {
     set_handler(move |message| match answer(message) {
         Some(payload) => deliver(NativeMessage { plugin: message.plugin.clone(), payload }),
@@ -30,7 +31,7 @@ pub fn stand_in(answer: impl Fn(&NativeMessage) -> Option<Value> + Send + 'stati
     });
 }
 
-/// ゲームに返事を届ける。どのスレッドから呼んでもよい。
+/// Delivers a reply to the game. May be called from any thread.
 pub fn deliver(message: NativeMessage) {
     RECEIVED.lock().unwrap_or_else(|error| error.into_inner()).push(message);
 }

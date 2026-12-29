@@ -13,13 +13,15 @@ use crate::registry::Registry;
 use crate::transform::{Transform, TransformSource};
 use crate::world::World;
 
-/// 1 つのシーンから作れるエンティティの上限。入れ子の置き方の誤りで際限なく増えるのを止める。
+/// The maximum number of entities a single scene can create. Stops runaway growth caused by
+/// mistakes in nesting.
 const MAX_ENTITIES: usize = 100_000;
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct SceneSource {
-    /// 置く側から変えられる値。`"$名前"` と書いた場所に入る。`$` で始まる文字列は `$$` と書く。
+    /// Values the placing side can change. They go wherever `"$name"` is written. To write a string
+    /// that starts with `$`, use `$$`.
     #[serde(default)]
     params: BTreeMap<String, Param>,
     root: NodeSource,
@@ -54,12 +56,12 @@ impl ParamType {
     }
 }
 
-/// エンティティ 1 つ。`scene` を書くと、その場所に別のシーンを置く。
+/// A single entity. If `scene` is given, another scene is placed there.
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct NodeSource {
     name: String,
-    /// シーンの一番上には書けない。置く側が決める。
+    /// Cannot be written at the top of a scene. The placing side decides it.
     #[serde(default)]
     #[schemars(with = "Option<TransformSource>")]
     transform: Option<Value>,
@@ -75,12 +77,13 @@ struct NodeSource {
 
 pub(crate) type Args = BTreeMap<String, Value>;
 
-/// シーンを展開する。検査と実行で同じ処理を使い、結果が食い違わないようにする。
+/// Expands scenes. Checks and execution share this code so that their results never disagree.
 pub(crate) struct Loader {
     assets: Assets,
     registry: Registry,
     scenes: BTreeMap<String, Option<Rc<SceneSource>>>,
-    /// 値は別のシーンから置いたときにだけ起きる問題の、置いた側のファイル。
+    /// For problems that occur only when placed from another scene, the value is the file that
+    /// placed it.
     problems: BTreeMap<Diagnostic, Option<String>>,
 }
 
@@ -94,7 +97,7 @@ impl Loader {
         }
     }
 
-    /// 見つかった問題を取り出す。
+    /// Takes out the problems found.
     pub fn finish(&mut self) -> Vec<Diagnostic> {
         std::mem::take(&mut self.problems)
             .into_iter()
@@ -107,7 +110,8 @@ impl Loader {
             .collect()
     }
 
-    /// 実行中に使うものも含め、すべてのシーンを読んでおく。途中でファイルが変わっても影響を受けない。
+    /// Reads every scene in advance, including those used only during execution, so that files
+    /// changing midway have no effect.
     pub fn read_all(&mut self) {
         let paths: Vec<String> = self.assets.scenes().map(Into::into).collect();
         for path in paths {
@@ -116,12 +120,12 @@ impl Loader {
         self.problems.clear();
     }
 
-    /// 引数をすべて既定値にして展開する。
+    /// Expands with every param at its default value.
     pub fn load(&mut self, path: &str, world: &mut World) {
         self.place(path, &Args::new(), None, None, Transform::IDENTITY, world);
     }
 
-    /// 実行中に展開する。`name` がなければ、シーンに書かれた名前を使う。
+    /// Expands during execution. Without `name`, the name written in the scene is used.
     pub fn place(
         &mut self,
         path: &str,
@@ -186,7 +190,7 @@ impl Loader {
         })
     }
 
-    /// 引数の値によらない検査。
+    /// Checks that do not depend on param values.
     fn check_source(&mut self, path: &str, scene: &SceneSource) {
         for (name, param) in &scene.params {
             if !param.r#type.accepts(&param.default) {
@@ -249,7 +253,7 @@ impl Loader {
 struct Expansion<'a> {
     loader: &'a mut Loader,
     world: &'a mut World,
-    /// 展開中のシーン。最後が今のファイル。
+    /// The scenes being expanded. The last one is the current file.
     stack: Vec<String>,
     count: usize,
 }
@@ -334,7 +338,8 @@ impl Expansion<'_> {
         entity
     }
 
-    /// 渡された引数を確かめ、足りないものは既定値で補う。`outer` は `$名前` で参照できる値。
+    /// Checks the given args and fills in missing ones with defaults. `outer` holds the values that
+    /// `$name` can refer to.
     fn arguments(
         &mut self,
         scene: &SceneSource,
@@ -406,7 +411,8 @@ impl Expansion<'_> {
         }
     }
 
-    /// `"$名前"` を引数の値に置き換える。ない引数があれば報告して `None` を返す。
+    /// Replaces `"$name"` with the value of the arg. If there is no such arg, reports it and
+    /// returns `None`.
     fn substitute(&mut self, value: &Value, at: &str, args: &Args) -> Option<Value> {
         match value {
             Value::String(text) => match reference(text) {
@@ -421,7 +427,7 @@ impl Expansion<'_> {
                 }
             },
             Value::Array(values) => {
-                // 途中で止めず、残りの問題もまとめて報告する。
+                // Do not stop midway, so that the remaining problems are reported together.
                 let values: Vec<_> = values
                     .iter()
                     .enumerate()

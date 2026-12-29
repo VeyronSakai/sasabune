@@ -7,7 +7,7 @@ use cosmic_text::{
 use engine::Assets;
 use unicode_script::Script;
 
-/// 白で描いた文字の画像。
+/// An image of text drawn in white.
 pub(crate) struct Picture {
     pub width: u32,
     pub height: u32,
@@ -17,7 +17,7 @@ pub(crate) struct Picture {
 pub(crate) struct Fonts {
     system: FontSystem,
     cache: SwashCache,
-    /// フォントのファイルと、その中のファミリーの名前。
+    /// A font file and the name of the family inside it.
     families: BTreeMap<String, Option<String>>,
 }
 
@@ -26,7 +26,7 @@ impl Fonts {
         Self { system: system_fonts(), cache: SwashCache::new(), families: BTreeMap::new() }
     }
 
-    /// 読めなければ理由を返す。
+    /// Returns the reason if it cannot be read.
     pub fn load(&mut self, assets: &Assets, path: &str) -> Result<(), String> {
         if self.families.contains_key(path) {
             return Ok(());
@@ -42,7 +42,7 @@ impl Fonts {
         result.map(|_: Option<String>| ())
     }
 
-    /// 中央ぞろえで描く。`wrap` を超える行は折り返す。
+    /// Draws centered text. Lines wider than `wrap` are wrapped.
     pub fn draw(
         &mut self,
         text: &str,
@@ -63,7 +63,7 @@ impl Fonts {
         }
         buffer.shape_until_scroll(&mut self.system, false);
 
-        // 字形は行の枠から少しはみ出すことがある。
+        // Glyphs may extend slightly outside the line box.
         let margin = (size * 0.25).ceil() as i32;
         let lines = buffer.layout_runs().count().max(1) as f32;
         let picture_width = (width as i32 + margin * 2).clamp(1, 4096);
@@ -86,7 +86,7 @@ impl Fonts {
     }
 }
 
-/// iOS と Android では、OS のフォントの場所と、日本語に使うものを明示する。
+/// On iOS and Android, spells out where the OS fonts are and which one to use for Japanese.
 fn system_fonts() -> FontSystem {
     let (dirs, sans): (&[&str], _) = if cfg!(target_os = "ios") {
         (&["/System/Library/Fonts"], "Hiragino Sans")
@@ -95,7 +95,7 @@ fn system_fonts() -> FontSystem {
     } else {
         return FontSystem::new();
     };
-    // シミュレータでは、OS のファイルが別の場所にある。
+    // In the simulator, the OS files are in a different place.
     let root = std::env::var("IPHONE_SIMULATOR_ROOT").unwrap_or_default();
     let mut db = fontdb::Database::new();
     dirs.iter().for_each(|dir| db.load_fonts_dir(format!("{root}{dir}")));

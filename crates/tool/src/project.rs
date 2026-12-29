@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// ワークスペースの一番上のフォルダ。
+/// The top folder of the workspace.
 pub fn root() -> Result<PathBuf, String> {
     let current = std::env::current_dir().map_err(|error| error.to_string())?;
     current
@@ -11,7 +11,7 @@ pub fn root() -> Result<PathBuf, String> {
         .ok_or_else(|| "エンジンのフォルダの中で実行してください".into())
 }
 
-/// パッケージ名として使えて、フォルダの外を指さない名前か。
+/// Whether the name is usable as a package name and does not point outside the folder.
 pub fn check_name(name: &str) -> Result<(), String> {
     let mut chars = name.chars();
     let valid = chars.next().is_some_and(|c| c.is_ascii_lowercase())

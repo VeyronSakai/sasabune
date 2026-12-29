@@ -7,7 +7,7 @@ import engine.Plugin;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** 広告の SDK の代わりに、確認のための画面を出す。本物の SDK も同じ形でつなぐ。 */
+/** Shows a confirmation screen in place of an ad SDK. Real SDKs are connected the same way. */
 public final class FakeAds implements Plugin {
     private Activity activity;
 

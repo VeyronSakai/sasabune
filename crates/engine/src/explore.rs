@@ -8,32 +8,34 @@ use crate::diagnostic::Diagnostic;
 use crate::sim::{Game, Simulation};
 use crate::world::StateHash;
 
-/// 調べた結果。
+/// The result of an exploration.
 #[derive(Debug)]
 pub struct Exploration<I> {
-    /// すべての状態を調べきったか。`false` のとき、`findings` が空でも問題がないとは言えない。
+    /// Whether every state was explored. If `false`, empty `findings` do not mean there are no
+    /// problems.
     pub complete: bool,
     pub states: usize,
-    /// 種類ごとに 1 件。同じ種類が複数あれば、操作の回数が最も少ないものを選ぶ。
+    /// One per kind. If there are several of the same kind, the one with the fewest actions is
+    /// chosen.
     pub findings: Vec<Finding<I>>,
 }
 
 #[derive(Debug)]
 pub struct Finding<I> {
     pub kind: FindingKind,
-    /// 開始から、問題の状態になるまでの操作。
+    /// The actions from the start to the problematic state.
     pub inputs: Vec<I>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "type", rename_all = "kebab-case")]
 pub enum FindingKind {
-    /// 不変条件が破れた。
+    /// An invariant was broken.
     Invariant { name: &'static str },
-    /// この状態から、どう操作してもクリアできない。
+    /// From this state, no sequence of actions can clear the game.
     Stuck,
-    /// `RECORD_ONLY` の値か経過した回数が、ルールに影響している。
-    /// 同じとみなした状態から違う結果が出たので、ほかの結果も信用できない。
+    /// A `RECORD_ONLY` value or the number of elapsed ticks affects the rules. States considered
+    /// the same gave different results, so the other results cannot be trusted either.
     RecordAffectsRules,
 }
 
@@ -57,14 +59,14 @@ pub enum ExploreError {
 }
 
 struct State {
-    /// 直前の状態と、選んだ操作の番号。
+    /// The previous state and the number of the action chosen.
     from: Option<(usize, usize)>,
     cleared: bool,
-    /// 操作ごとの次の状態。まだ調べていなければ空。
+    /// The next state for each action. Empty if not explored yet.
     next: Vec<usize>,
 }
 
-/// 開始の状態から起こりうる状態を、操作の少ない順に `limit` 個まで調べる。
+/// Explores up to `limit` states reachable from the starting state, in order of fewest actions.
 pub fn explore<G: Game>(
     assets: &Assets,
     scene: &str,
@@ -80,7 +82,8 @@ pub fn explore<G: Game>(
     let mut states = Vec::new();
     let mut seen: BTreeMap<StateHash, usize> = BTreeMap::new();
     let mut queue = VecDeque::new();
-    // 同じとみなしたが、記録や経過した回数の違う状態。状態ごとに 1 つだけ比べる。
+    // States considered the same but with different records or elapsed ticks. Only one is compared
+    // per state.
     let mut twins = VecDeque::new();
     let mut has_twin = BTreeSet::new();
     let mut found: Vec<(FindingKind, usize)> = Vec::new();
@@ -163,7 +166,7 @@ pub fn explore<G: Game>(
     Ok(Exploration { complete, states: states.len(), findings })
 }
 
-/// クリアにも、まだ調べていない状態にもたどり着けない、最初の状態。
+/// The first state that can reach neither a cleared state nor an unexplored one.
 fn first_stuck(states: &[State]) -> Option<usize> {
     let mut before = vec![Vec::new(); states.len()];
     for (index, state) in states.iter().enumerate() {

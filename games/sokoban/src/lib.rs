@@ -1,4 +1,4 @@
-//! 倉庫番。木箱を押して、すべてのゴールに載せる。
+//! Sokoban. Push the crates onto all the goals.
 
 use engine::glam::Vec3;
 use engine::schemars::{self, JsonSchema};
@@ -79,7 +79,7 @@ pub enum Input {
     Right,
 }
 
-/// マス目の上の位置。
+/// A position on the grid.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "engine::serde")]
 pub struct Grid {
@@ -115,7 +115,7 @@ impl Component for Goal {
     const NAME: &'static str = "Goal";
 }
 
-/// `Grid` の位置を左下とする長方形の壁。
+/// A rectangular wall with its bottom left at the `Grid` position.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "engine::serde")]
 pub struct Wall {
@@ -137,7 +137,7 @@ impl Component for Progress {
     const NAME: &'static str = "Progress";
 }
 
-/// 手数。
+/// The number of moves.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "engine::serde")]
 pub struct Moves {
@@ -192,7 +192,7 @@ fn update_progress(world: &mut World, _: &Input) {
     }
 }
 
-/// マス目の位置を表示位置に写す。
+/// Reflects grid positions in the display positions.
 fn place_on_grid(world: &mut World, _: &Input) {
     let grids: Vec<(Entity, Grid)> = world.query::<Grid>().map(|(e, grid)| (e, *grid)).collect();
     for (entity, grid) in grids {
@@ -202,7 +202,7 @@ fn place_on_grid(world: &mut World, _: &Input) {
     }
 }
 
-/// 壁の範囲を 1 マスずつの板で見せる。
+/// Shows the wall area as tiles, one per cell.
 fn build_walls(world: &mut World, _: &Input) {
     let walls: Vec<(Entity, Wall)> = world
         .query::<Wall>()

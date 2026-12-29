@@ -12,7 +12,8 @@ thread_local! {
     static SEEN: RefCell<Option<Vec<String>>> = const { RefCell::new(None) };
 }
 
-/// アセットのフォルダから見たファイルのパス。コンポーネントのどこに書いても、検査で存在が確かめられる。
+/// A file path relative to the asset folder. Its existence is checked wherever it appears in a
+/// component.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 pub struct AssetPath(String);
 
@@ -21,7 +22,7 @@ impl AssetPath {
         &self.0
     }
 
-    /// `read` の間に読み込まれたパスを集める。
+    /// Collects the paths loaded during `read`.
     pub(crate) fn collect<R>(read: impl FnOnce() -> R) -> (R, Vec<String>) {
         SEEN.set(Some(Vec::new()));
         let result = read();
@@ -50,10 +51,10 @@ impl JsonSchema for AssetPath {
     }
 }
 
-/// アセットのフォルダにあるファイルの一覧。
+/// The list of files in the asset folder.
 ///
-/// 存在の確認は一覧との文字列の比較で行う。macOS は大文字と小文字を区別しないことが多く、
-/// ファイルシステムに尋ねると、Linux や Android でだけ壊れる参照を見逃す。
+/// Existence is checked by comparing strings against this list. macOS is often case-insensitive, so
+/// asking the file system would miss references that break only on Linux or Android.
 #[derive(Clone)]
 pub struct Assets {
     source: Source,
@@ -76,7 +77,7 @@ impl Assets {
         Ok(Self { source: Source::Folder(root), files: files.into() })
     }
 
-    /// フォルダとして開けない場所から読む。Android の APK で使う。
+    /// Reads from a place that cannot be opened as a folder. Used for Android APKs.
     pub fn custom(
         files: impl IntoIterator<Item = String>,
         read: impl Fn(&str) -> io::Result<Vec<u8>> + 'static,
@@ -84,7 +85,7 @@ impl Assets {
         Self { source: Source::Custom(Rc::new(read)), files: Rc::new(files.into_iter().collect()) }
     }
 
-    /// ファイルのパスの一覧。
+    /// The list of file paths.
     pub fn files(&self) -> impl Iterator<Item = &str> {
         self.files.iter().map(String::as_str)
     }

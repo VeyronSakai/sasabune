@@ -16,7 +16,7 @@ kira = "0.12"
 pollster = "0.4"
 serde_json.workspace = true
 unicode-script = "0.5"
-# 31.0.1 は、iOS のシミュレータで起動した直後に落ちる。
+# 31.0.1 crashes right after launch in the iOS simulator.
 wgpu = "30"
 winit = "0.30"
 

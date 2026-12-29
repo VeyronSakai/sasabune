@@ -10,36 +10,38 @@ use crate::input::Frame;
 use crate::registry::Registry;
 use crate::world::{StateHash, World};
 
-/// 1 秒間に状態を進める回数。
+/// How many times per second the state advances.
 pub const TICKS_PER_SECOND: u32 = 60;
 
-/// 状態を進める処理 1 つ。関数ポインタなので、処理の側に状態を隠し持てない。
+/// A single process that advances the state. It is a function pointer, so it cannot hide any state
+/// of its own.
 pub struct System<I> {
     pub name: &'static str,
     pub run: fn(&mut World, &I),
 }
 
-/// ゲームの定義。
+/// The definition of a game.
 ///
-/// 次の状態は今の `World` と入力だけで決まるようにする。時刻、乱数、ファイルは、
-/// 入力か `World` を通して使う。
+/// The next state must be determined solely by the current `World` and the input. Use time, random
+/// numbers and files only through the input or the `World`.
 pub trait Game {
     const NAME: &'static str;
-    /// 最初に開くシーン。
+    /// The scene to open first.
     const START_SCENE: &'static str;
-    /// 1 回分の入力。`Default` は何も操作していないことを表す。
+    /// The input for one tick. `Default` means no input at all.
     type Input: Clone + Debug + Default + Serialize + DeserializeOwned;
 
     fn register(registry: &mut Registry);
-    /// 書いた順に 1 スレッドで動く。
+    /// Run on a single thread in the order written.
     fn systems() -> Vec<System<Self::Input>>;
 
-    /// 画面と機器の状態を、ゲームの入力に変える。画面つきで動かすときだけ、1 回進めるごとに呼ばれる。
+    /// Turns the state of the screen and devices into the game's input. Called once per tick, only
+    /// when running with a screen.
     fn input(_frame: &Frame) -> Self::Input {
         Self::Input::default()
     }
 
-    /// `explore` に調べさせるルール。書かなければ `explore` は使えない。
+    /// The rules for `explore` to check. Without them, `explore` cannot be used.
     fn rules() -> Option<Rules<Self::Input>> {
         None
     }
@@ -51,13 +53,14 @@ pub trait Game {
     }
 }
 
-/// どの操作の列でも守られるべきルール。
+/// Rules that must hold for any sequence of actions.
 pub struct Rules<I> {
-    /// 1 回に選べる操作のすべて。ここにない操作は調べない。
+    /// All the actions that can be chosen on a tick. Actions not listed here are not explored.
     pub inputs: Vec<I>,
-    /// すべての状態で成り立つべき条件。
+    /// Conditions that must hold in every state.
     pub invariants: Vec<Invariant>,
-    /// クリアした状態か。書くと、そこへたどり着けなくなる状態（詰み）も探す。
+    /// Whether the state is cleared. If given, states from which that can no longer be reached
+    /// (dead ends) are also searched for.
     pub cleared: Option<fn(&World) -> bool>,
 }
 
@@ -66,7 +69,7 @@ pub struct Invariant {
     pub holds: fn(&World) -> bool,
 }
 
-/// 実行中のゲーム。
+/// A running game.
 pub struct Simulation<G: Game> {
     world: World,
     systems: Vec<System<G::Input>>,
@@ -100,7 +103,7 @@ impl<G: Game> Simulation<G> {
 
 const REPLAY_FORMAT: u32 = 2;
 
-/// 記録した実行。
+/// A recorded run.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Replay<I> {
     format: u32,
@@ -108,7 +111,7 @@ pub struct Replay<I> {
     pub scene: String,
     pub seed: u64,
     pub inputs: Vec<I>,
-    /// 開始時と、1 回進めるごとの状態のハッシュ。`inputs` より 1 つ多い。
+    /// The state hashes at the start and after each tick. One more than `inputs`.
     pub hashes: Vec<StateHash>,
 }
 
@@ -121,7 +124,7 @@ pub enum ReplayError {
         expected: usize,
         actual: usize,
     },
-    /// `tick` 回進めた時点で、記録と違う状態になった。
+    /// After advancing `tick` ticks, the state differed from the recording.
     Diverged {
         tick: usize,
         expected: StateHash,
@@ -152,7 +155,7 @@ impl<I> Replay<I> {
         })
     }
 
-    /// 再生し、すべての時点で記録と同じ状態になることを確かめる。
+    /// Replays and confirms that the state matches the recording at every point.
     pub fn verify<G: Game<Input = I>>(
         &self,
         assets: &Assets,

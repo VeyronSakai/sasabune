@@ -1,7 +1,7 @@
-//! ゲームの実行ファイルに付くコマンド。結果は標準出力に JSON で書く。
+//! The commands built into a game's executable. Results are written to standard output as JSON.
 //!
-//! 終了コードは、成功が 0、問題が見つかったときが 1、使い方の誤りや読み書きの失敗が 2、
-//! `explore` が上限に達し、問題がないと言い切れないときが 3。
+//! The exit code is 0 on success, 1 when problems are found, 2 for incorrect usage or read/write
+//! failures, and 3 when `explore` reaches its limit and cannot be sure there are no problems.
 
 use std::fs;
 use std::num::NonZeroUsize;
@@ -40,12 +40,12 @@ const USAGE: &str = "\
         --ticks が入力より多ければ、残りは何も操作しない
         入力は配列で書き、同じものが続くところは {\"repeat\": 30, \"input\": ...} と書ける";
 
-/// 失敗の種類。
+/// The kind of failure.
 #[derive(Debug)]
 pub enum Failure {
-    /// ゲームの側に問題が見つかった。
+    /// A problem was found in the game.
     Found(Value),
-    /// コマンドを実行できなかった。
+    /// The command could not be run.
     Unusable { code: &'static str, message: String },
 }
 
@@ -57,7 +57,7 @@ fn found(problems: &[Diagnostic]) -> Failure {
     Failure::Found(json!({ "ok": false, "diagnostics": problems }))
 }
 
-/// 開始の状態と、進め方。
+/// The starting state and how to advance it.
 pub struct Session<G: Game> {
     pub assets: Assets,
     pub scene: String,
@@ -82,20 +82,22 @@ impl<G: Game> Session<G> {
     }
 }
 
-/// 画面を使うコマンド。中核は描画を知らないので、`app` が実装を渡す。
+/// Commands that use the screen. The core knows nothing about rendering, so `app` passes in the
+/// implementation.
 pub trait Screen<G: Game> {
-    /// PNG を作る。読めない画像などの問題は 2 つ目の値で返す。
+    /// Creates a PNG. Problems such as unreadable images are returned as the second value.
     fn shot(
         &self,
         assets: &Assets,
         world: &World,
         size: [u32; 2],
     ) -> Result<(Vec<u8>, Vec<String>), Failure>;
-    /// 窓を開く。閉じられたら、そこまでの入力を返す。
+    /// Opens a window. Once it is closed, returns the input up to that point.
     fn open(&self, session: Session<G>, viewer: bool) -> Result<Vec<G::Input>, Failure>;
 }
 
-/// 画面を使わないゲームの `main` から呼ぶ。`assets` は `--assets` がないときに使うフォルダ。
+/// Call this from the `main` of a game that does not use the screen. `assets` is the folder to use
+/// when `--assets` is not given.
 pub fn main<G: Game>(assets: &str) -> ExitCode {
     main_with::<G>(assets, None)
 }
@@ -301,7 +303,7 @@ fn execute<G: Game>(
     }
 }
 
-/// エンティティ 1 つの中身。回転はシーンのファイルと同じく度数で表す。
+/// The contents of one entity. Rotation is in degrees, as in scene files.
 pub fn describe(world: &World, path: &str, entity: Entity) -> Value {
     let transform = world.transform(entity).copied().unwrap_or_default();
     let (y, x, z) = transform.rotation.to_euler(EulerRot::YXZ);
@@ -330,7 +332,8 @@ fn read_file<T: DeserializeOwned>(path: &str) -> Result<T, Failure> {
         .map_err(|ReadError { at, message }| unusable("read", format!("{path}: {at}: {message}")))
 }
 
-/// 入力の列を読む。`{"repeat": 回数, "input": 入力}` は、その回数だけ並べたものとして扱う。
+/// Reads a sequence of inputs. `{"repeat": count, "input": input}` is treated as that input
+/// repeated `count` times.
 fn read_inputs<I: DeserializeOwned + Clone>(path: &str) -> Result<Vec<I>, Failure> {
     const MAX: usize = 1_000_000;
     let mut inputs = Vec::new();
@@ -351,7 +354,8 @@ fn read_inputs<I: DeserializeOwned + Clone>(path: &str) -> Result<Vec<I>, Failur
     Ok(inputs)
 }
 
-/// 各コマンドは使う項目を取り出してから `finish` を呼ぶ。残りがあれば、使えない指定としてエラーになる。
+/// Each command takes the options it uses and then calls `finish`. Anything left over is an error,
+/// reported as an option that cannot be used.
 #[derive(Default)]
 struct Options {
     assets: PathBuf,

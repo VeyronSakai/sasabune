@@ -12,18 +12,19 @@ use crate::json::{self, ReadError};
 use crate::scene::SceneSource;
 use crate::world::World;
 
-/// エンティティに付けるデータ。`NAME` はシーンのファイルに書く名前になる。
+/// Data attached to an entity. `NAME` is the name written in scene files.
 ///
-/// 中身はすべて直列化されて状態のハッシュに入る。`#[serde(skip)]` を付けた項目は
-/// 再現性の検査から漏れるので使わない。
+/// Everything inside is serialized and included in the state hash. Do not use fields marked
+/// `#[serde(skip)]`, as they would escape the reproducibility check.
 pub trait Component: Any + Clone + Serialize + DeserializeOwned + JsonSchema {
     const NAME: &'static str;
-    /// 手数や経過時間のように、ルールに影響しない記録なら `true` にする。
-    /// `explore` は、この値だけが違う状態を同じものとして扱う。
+    /// Set to `true` for records that do not affect the rules, such as move counts or elapsed time.
+    /// `explore` treats states that differ only in these values as the same.
     const RECORD_ONLY: bool = false;
 }
 
-/// ゲーム全体で 1 つだけ持つデータ。物理エンジンの内部の状態などに使う。シーンには書けない。
+/// Data that exists only once in the whole game, such as the internal state of the physics engine.
+/// Cannot be written in scenes.
 pub trait Resource: Any + Clone + Serialize {
     const NAME: &'static str;
 }
@@ -49,7 +50,7 @@ struct Entry {
     schema: fn(&mut SchemaGenerator) -> Value,
 }
 
-/// シーンのファイルに書けるコンポーネントの一覧。
+/// The list of components that can be written in scene files.
 #[derive(Clone)]
 pub struct Registry {
     entries: BTreeMap<&'static str, Entry>,
@@ -89,7 +90,8 @@ impl Registry {
         self.entries.keys().copied().collect()
     }
 
-    /// シーンのファイルとコンポーネントの JSON Schema。値の代わりに書ける `$引数名` は表していない。
+    /// The JSON Schema for scene files and components. It does not express `$param_name`, which can
+    /// be written in place of a value.
     pub fn schema(&self) -> Value {
         let mut generator = SchemaGenerator::default();
         let scene: Value = generator.subschema_for::<SceneSource>().into();

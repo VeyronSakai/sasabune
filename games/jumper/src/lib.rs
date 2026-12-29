@@ -1,4 +1,4 @@
-//! 足場を渡ってコインを集める、縦画面のアクションゲーム。
+//! A portrait-mode action game about crossing platforms to collect coins.
 
 use engine::glam::Vec3;
 use engine::schemars::{self, JsonSchema};
@@ -76,14 +76,14 @@ impl Game for Main {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(crate = "engine::serde", default)]
 pub struct Input {
-    /// -1 が左、1 が右。
+    /// -1 is left, 1 is right.
     pub x: i8,
-    /// ジャンプを押している間は true。
+    /// True while jump is held down.
     pub jump: bool,
     pub restart: bool,
-    /// 続けるために広告を見る。
+    /// Watch an ad to continue.
     pub watch_ad: bool,
-    /// 広告を最後まで見終えた。
+    /// Finished watching the ad.
     pub rewarded: bool,
 }
 
@@ -96,11 +96,11 @@ pub enum Outcome {
     Failed,
 }
 
-/// 遊びの進み具合。
+/// The progress of play.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "engine::serde")]
 pub struct Stage {
-    /// これより下に落ちると失敗。
+    /// Falling below this is a failure.
     pub bottom: f32,
     #[serde(default)]
     pub score: u32,
@@ -115,9 +115,9 @@ impl Component for Stage {
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "engine::serde")]
 pub struct Player {
-    /// 1 秒に走る距離。
+    /// The distance run per second.
     pub speed: f32,
-    /// 跳ぶ瞬間の上向きの速さ。
+    /// The upward speed at the moment of jumping.
     pub jump: f32,
     #[serde(default)]
     pub jump_was_held: bool,
@@ -139,11 +139,11 @@ impl Component for Coin {
     const NAME: &'static str = "Coin";
 }
 
-/// 置いた場所を中心に左右に往復する。
+/// Moves back and forth horizontally around where it was placed.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "engine::serde")]
 pub struct Enemy {
-    /// 中心から片側に動く距離。
+    /// The distance moved to either side of the center.
     pub range: f32,
     pub speed: f32,
     #[serde(default)]
@@ -167,7 +167,7 @@ impl Component for Goal {
     const NAME: &'static str = "Goal";
 }
 
-/// 最初にいた場所。実行中に付ける。
+/// The initial position. Attached during execution.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "engine::serde")]
 pub struct Home {
@@ -178,7 +178,7 @@ impl Component for Home {
     const NAME: &'static str = "Home";
 }
 
-/// 押している間だけ働くボタン。
+/// A button that works only while held down.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "engine::serde", rename_all = "snake_case")]
 pub enum Control {
@@ -199,7 +199,8 @@ impl Component for Restart {
     const NAME: &'static str = "Restart";
 }
 
-/// 広告を見て、集めたコインを残したまま続けるボタン。失敗したときだけ出す。
+/// The button that watches an ad to continue with the collected coins kept. Shown only after
+/// failing.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "engine::serde")]
 pub struct WatchAd {}
@@ -208,7 +209,7 @@ impl Component for WatchAd {
     const NAME: &'static str = "WatchAd";
 }
 
-/// 得点とコインの数を出す `Text` に付ける。
+/// Attached to the `Text` that shows the score and the number of coins.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "engine::serde")]
 pub struct StatusText {}
@@ -217,7 +218,7 @@ impl Component for StatusText {
     const NAME: &'static str = "StatusText";
 }
 
-/// 終わったときだけ見せる。
+/// Shown only when the game is over.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "engine::serde")]
 pub struct ResultPanel {}
@@ -226,7 +227,7 @@ impl Component for ResultPanel {
     const NAME: &'static str = "ResultPanel";
 }
 
-/// 結果に合わせて文を変える `Text` に付ける。
+/// Attached to a `Text` whose wording changes with the result.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "engine::serde")]
 pub struct ResultText {
@@ -297,7 +298,8 @@ fn revive(world: &mut World, input: &Input) {
     }
 }
 
-/// パソコンで遊ぶときの広告の代わり。画面は出さず、最後まで見たことにする。
+/// Stands in for ads when playing on a computer. Shows nothing and pretends the ad was watched to
+/// the end.
 pub fn fake_ads(request: &NativeMessage) -> Option<Value> {
     (request.plugin == "ads" && request.payload["show"] == "rewarded")
         .then(|| json!({ "rewarded": true }))
@@ -313,7 +315,7 @@ fn move_player(world: &mut World, input: &Input) {
         let (speed, jump) = (player.speed, player.jump);
         let Some(body) = world.get_mut::<Body>(entity) else { continue };
         if !playing {
-            // その場で止める。
+            // Stop on the spot.
             body.kind = BodyKind::Kinematic;
             body.velocity = [0.0; 2];
             continue;
@@ -391,7 +393,7 @@ fn show(world: &mut World, entity: Entity, shown: bool) {
     }
 }
 
-/// 状態を見た目に写す。
+/// Reflects the state in the visuals.
 fn show_state(world: &mut World, _: &Input) {
     let Stage { score, outcome, .. } = stage(world);
     let total = world.query::<Coin>().count();

@@ -1,4 +1,4 @@
-//! iOS と Android での始まり方と、ネイティブのコードとの境目。
+//! Startup on iOS and Android, and the boundary with native code.
 #![expect(unsafe_code, reason = "Swift と Java から呼ばれる関数を持つ")]
 
 use std::time::SystemTime;
@@ -36,7 +36,7 @@ mod ios {
 
     use crate::native;
 
-    /// アプリに入れた `assets` フォルダでゲームを始める。戻らない。
+    /// Starts the game with the `assets` folder bundled in the app. Never returns.
     pub fn start<G: Game>() {
         let opened =
             std::env::current_exe().and_then(|exe| Assets::open(exe.with_file_name("assets")));
@@ -50,7 +50,8 @@ mod ios {
         }
     }
 
-    /// 要求を受け取る関数を登録する。渡した文字列は関数から戻るまで使える。
+    /// Registers the function that receives requests. The strings passed to it are valid until it
+    /// returns.
     #[unsafe(no_mangle)]
     pub extern "C" fn engine_set_handler(handler: extern "C" fn(*const c_char, *const c_char)) {
         native::set_handler(move |message| {
@@ -61,14 +62,14 @@ mod ios {
         });
     }
 
-    /// ゲームに返事を届ける。`payload` は JSON で書く。
+    /// Delivers a reply to the game. `payload` is written as JSON.
     ///
     /// # Safety
     ///
-    /// どちらも NUL で終わる文字列を指していなければならない。
+    /// Both must point to NUL-terminated strings.
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn engine_deliver(plugin: *const c_char, payload: *const c_char) {
-        // SAFETY: 呼び出し側が NUL で終わる文字列を渡す。
+        // SAFETY: The caller passes NUL-terminated strings.
         let [plugin, payload] =
             [plugin, payload].map(|text| unsafe { CStr::from_ptr(text) }.to_string_lossy());
         match serde_json::from_str(&payload) {
@@ -97,7 +98,8 @@ mod android {
 
     use crate::native;
 
-    /// APK に入れたファイルの一覧。APK の中のフォルダは一覧できないので、ビルド時に作る。
+    /// List of the files in the APK. Folders inside an APK cannot be listed, so it is generated at
+    /// build time.
     const FILES: &str = "files.json";
 
     pub fn start<G: Game>(app: AndroidApp) {
@@ -119,7 +121,7 @@ mod android {
             }
             Err(error) => eprintln!("始められません: {error}"),
         }
-        // winit は 1 つのプロセスで 2 回始められないので、画面が閉じたらプロセスも終える。
+        // winit cannot be started twice in one process, so exit the process once the screen closes.
         std::process::exit(0);
     }
 
@@ -136,13 +138,14 @@ mod android {
         Ok(Assets::custom(files, move |path| read(&format!("game/{path}"))))
     }
 
-    /// `MainActivity.call(plugin, payload)` を呼ぶ。
+    /// Calls `MainActivity.call(plugin, payload)`.
     fn send(app: &AndroidApp, message: &NativeMessage) -> jni::errors::Result<()> {
-        // SAFETY: アプリが動いている間、VM と画面のポインタは有効で、参照の持ち主にはならない。
+        // SAFETY: The VM and activity pointers are valid while the app is running, and we do not
+        // take ownership of the references.
         let vm = unsafe { JavaVM::from_raw(app.vm_as_ptr().cast()) };
         vm.attach_current_thread(|env| {
             let activity = app.activity_as_ptr().cast();
-            // SAFETY: 同上。
+            // SAFETY: Same as above.
             let activity = unsafe { env.as_cast_raw::<JObject>(&activity)? };
             let plugin = env.new_string(&message.plugin)?;
             let payload = env.new_string(message.payload.to_string())?;

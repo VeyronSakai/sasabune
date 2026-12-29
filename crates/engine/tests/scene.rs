@@ -38,7 +38,8 @@ impl Game for Spin {
         registry.component::<Health>().component::<Label>();
     }
 
-    /// 小数の計算、三角関数、乱数、生成と削除を一通り通す。
+    /// Exercises floating-point math, trigonometric functions, random numbers, spawning and
+    /// despawning.
     fn systems() -> Vec<System<f32>> {
         fn spin(world: &mut World, input: &f32) {
             let random = (world.random_u64() % 1000) as f32 / 1000.0;
@@ -77,7 +78,7 @@ fn problems(files: &[(&str, &str)]) -> Vec<Diagnostic> {
     check(&assets, &Spin::registry(), Spin::START_SCENE)
 }
 
-/// `main.scene.json` だけの問題を、場所と種類で返す。
+/// Returns the location and kind of the problems in `main.scene.json` alone.
 fn found(main: &str) -> Vec<(String, &'static str)> {
     problems(&[("main.scene.json", main), ("enemy.scene.json", ENEMY)])
         .into_iter()
@@ -240,7 +241,8 @@ fn recorded(seed: u64) -> (tempfile::TempDir, Assets, Replay<f32>) {
     (dir, assets, replay)
 }
 
-/// 値は macOS (arm64) で作った。ほかの OS や CPU で通れば、小数の計算まで一致している。
+/// The values were generated on macOS (arm64). If this passes on another OS or CPU, even the
+/// floating-point math matches.
 #[test]
 fn どの環境でも同じ状態になる() {
     let (_dir, assets, replay) = recorded(42);
@@ -257,7 +259,8 @@ fn 記録と違う入力になった時点を報告する() {
     assert!(matches!(error, ReplayError::Diverged { tick: 10, .. }), "{error:?}");
 }
 
-/// 正しいシーンを少しずつ壊し、どう壊れていても panic せずに検査を終えることを確かめる。
+/// Breaks a valid scene little by little and confirms that the check finishes without panicking
+/// however it is broken.
 #[test]
 fn 壊れたシーンを読んでも_panic_しない() {
     let mut random = World::new(0);
@@ -314,7 +317,8 @@ impl Game for Restarting {
         registry.component::<Health>().component::<Label>();
     }
 
-    /// 弾を増やし続け、入力があればその体力の弾だけのシーンに切り替える。
+    /// Keeps adding bullets and, when there is input, switches to a scene with only a bullet of
+    /// that health.
     fn systems() -> Vec<System<Self::Input>> {
         fn step(world: &mut World, input: &Option<u32>) {
             let at = Default::default();
@@ -332,7 +336,7 @@ fn 実行中にシーンを置いて切り替えられる() {
     let main = r#"{ "root": { "name": "Main" } }"#;
     let (dir, assets) = project(&[("main.scene.json", main), BULLET]);
     let mut game = Simulation::<Restarting>::start(&assets, Restarting::START_SCENE, 0).unwrap();
-    // 始めた後にファイルが変わっても、結果は変わらない。
+    // Even if a file changes after the start, the result does not.
     fs::remove_file(dir.path().join("bullet.scene.json")).unwrap();
     game.step(&None);
     game.step(&None);

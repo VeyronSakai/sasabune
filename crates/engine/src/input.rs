@@ -9,10 +9,10 @@ use crate::registry::Component;
 use crate::view::{Area, Button, camera, layout};
 use crate::world::World;
 
-/// UI の単位で表した、画面の短い辺の長さ。
+/// The length of the shorter side of the screen, in UI units.
 pub const UI_SHORT_SIDE: f32 = 360.0;
 
-/// ゲームで使えるキー。
+/// The keys available to games.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Key {
     Up,
@@ -22,57 +22,57 @@ pub enum Key {
     Space,
     Enter,
     Escape,
-    /// `'A'` から `'Z'` と、`'0'` から `'9'`。
+    /// `'A'` to `'Z'` and `'0'` to `'9'`.
     Char(char),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
-    /// この回に押した。
+    /// Pressed on this tick.
     Pressed,
-    /// 押し続けている。
+    /// Being held down.
     Held,
-    /// この回に離した。
+    /// Released on this tick.
     Released,
 }
 
-/// 指 1 本かマウス。
+/// A finger or the mouse.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pointer {
-    /// 触れている間は変わらない番号。
+    /// A number that does not change while touching.
     pub id: u64,
     pub phase: Phase,
-    /// UI の単位で、画面の左下からの位置。
+    /// The position from the bottom left of the screen, in UI units.
     pub position: Vec2,
-    /// 押し始めた位置。
+    /// The position where the press started.
     pub start: Vec2,
 }
 
-/// ネイティブのプラグインとやり取りする 1 件。
+/// A single message exchanged with a native plugin.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct NativeMessage {
     pub plugin: String,
     pub payload: Value,
 }
 
-/// 1 回分の、機器の状態。
+/// The state of the devices for one tick.
 #[derive(Clone, Debug)]
 pub struct Devices {
-    /// UI の単位で表した画面の大きさ。
+    /// The screen size in UI units.
     pub size: Vec2,
-    /// ノッチなどに隠れない範囲。
+    /// The area not hidden by the notch and the like.
     pub safe: Area,
     pub held: BTreeSet<Key>,
-    /// この回に押したキー。
+    /// The keys pressed on this tick.
     pub pressed: BTreeSet<Key>,
-    /// 触れた順に並ぶ。
+    /// In the order they touched.
     pub pointers: Vec<Pointer>,
-    /// ネイティブのプラグインから届いたもの。
+    /// What arrived from native plugins.
     pub native: Vec<NativeMessage>,
 }
 
 impl Devices {
-    /// 何も操作していない状態。`size` は縦横の比だけを使う。
+    /// The state with no input at all. Only the aspect ratio of `size` is used.
     pub fn idle(size: Vec2) -> Self {
         let size = size * (UI_SHORT_SIDE / size.min_element());
         Self {
@@ -85,7 +85,8 @@ impl Devices {
         }
     }
 
-    /// `path` のボタンの中央を押して離した状態。テストで使う。
+    /// The state in which the center of the button at `path` was pressed and released. Used in
+    /// tests.
     pub fn click(world: &World, path: &str) -> Option<Self> {
         let mut devices = Self::idle(Vec2::new(9.0, 16.0));
         let (_, area) = layout(world, devices.safe)
@@ -106,7 +107,7 @@ pub enum Direction {
     Right,
 }
 
-/// `Game::input` に渡す、画面と機器の状態。
+/// The state of the screen and devices passed to `Game::input`.
 pub struct Frame<'a> {
     pub world: &'a World,
     pub devices: &'a Devices,
@@ -121,12 +122,13 @@ impl<'a> Frame<'a> {
         self.devices.held.contains(&key)
     }
 
-    /// 最初に触れた指かマウス。
+    /// The first finger to touch, or the mouse.
     pub fn pointer(&self) -> Option<Pointer> {
         self.devices.pointers.first().copied()
     }
 
-    /// 押して離したボタンに `T` が付いていれば返す。`T` が、何のボタンかを表すメッセージになる。
+    /// If the button that was pressed and released has a `T`, returns it. `T` serves as the message
+    /// that says which button it is.
     pub fn clicked<T: Component>(&self) -> Option<&'a T> {
         self.released().find_map(|pointer| {
             let button = self.button_at(pointer.position)?;
@@ -135,7 +137,7 @@ impl<'a> Frame<'a> {
         })
     }
 
-    /// 指が乗っているボタンのうち、`T` が付いたもの。押し続けて使うボタンに使う。
+    /// The `T` attached to each button a finger is on. Use it for buttons that act while held down.
     pub fn holding<T: Component>(&self) -> impl Iterator<Item = &'a T> {
         self.devices
             .pointers
@@ -148,7 +150,7 @@ impl<'a> Frame<'a> {
         self.devices.pointers.iter().filter(|pointer| pointer.phase == Phase::Released)
     }
 
-    /// この位置にある一番手前のボタン。使えないボタンは返さない。
+    /// The frontmost button at this position. Disabled buttons are not returned.
     pub fn button_at(&self, position: Vec2) -> Option<Entity> {
         layout(self.world, self.devices.safe)
             .into_iter()
@@ -159,7 +161,7 @@ impl<'a> Frame<'a> {
             .map(|(entity, _)| entity)
     }
 
-    /// ボタンの外で指を払った向き。
+    /// The direction of a finger swipe made outside buttons.
     pub fn swiped(&self) -> Option<Direction> {
         let moved = self
             .released()
@@ -174,7 +176,8 @@ impl<'a> Frame<'a> {
         })
     }
 
-    /// 指かマウスの下にある、XY 平面（Z = 0）の上の点。ボタンから触れ始めた指は除く。
+    /// The point on the XY plane (Z = 0) under the finger or mouse. Fingers that started on a
+    /// button are excluded.
     pub fn pointer_on_plane(&self) -> Option<Vec2> {
         let mut pointers = self.devices.pointers.iter();
         let pointer = pointers.find(|pointer| self.button_at(pointer.start).is_none())?;
@@ -184,7 +187,7 @@ impl<'a> Frame<'a> {
     }
 }
 
-/// 画面の点から世界に伸ばした線の、始まりと向き。
+/// The origin and direction of a line extended into the world from a point on the screen.
 pub fn pointer_ray(world: &World, size: Vec2, position: Vec2) -> Option<(Vec3, Vec3)> {
     let (_, matrix) = camera(world, size)?;
     let inverse = matrix.inverse();

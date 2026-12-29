@@ -10,16 +10,16 @@ pub(crate) struct Vertex {
     pub uv: [f32; 2],
 }
 
-/// 同じ画像を使う三角形の集まり。
+/// A group of triangles that share an image.
 pub(crate) struct Part {
     pub vertices: Vec<Vertex>,
     pub indices: Vec<u32>,
     pub color: [f32; 4],
-    /// 幅、高さ、RGBA。
+    /// Width, height and RGBA.
     pub image: Option<(u32, u32, Vec<u8>)>,
 }
 
-/// 大きさ 1 の立体。
+/// Solids of size 1.
 pub(crate) fn shape(shape: MeshShape) -> Part {
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
@@ -104,7 +104,7 @@ pub(crate) fn shape(shape: MeshShape) -> Part {
     Part { vertices, indices, color: [1.0; 4], image: None }
 }
 
-/// glTF の既定のシーンを、1 つの座標系にまとめて読む。
+/// Reads the default scene of a glTF file, merged into a single coordinate system.
 pub(crate) fn load(bytes: &[u8]) -> Result<Vec<Part>, String> {
     let (document, buffers, images) = gltf::import_slice(bytes).map_err(|e| e.to_string())?;
     let scene = document
