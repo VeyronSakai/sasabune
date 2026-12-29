@@ -20,7 +20,18 @@ cargo run -p escape -- explore
 cargo run -p engine-tool -- new <名前>
 ```
 
-Claude Code でこのフォルダを開くと、`.mcp.json` に書いた MCP サーバーから同じ操作を使える。
+Claude Code から MCP サーバーで同じ操作を使うには、このフォルダの直下に次の内容で `.mcp.json` を作る。
+
+```json
+{
+  "mcpServers": {
+    "engine": {
+      "command": "cargo",
+      "args": ["run", "--quiet", "--package", "engine-tool", "--", "mcp"]
+    }
+  }
+}
+```
 
 コマンドの結果は JSON で出る。終了コードは、成功が 0、ゲームの問題が見つかったときが 1、使い方の誤りや読み書きの失敗が 2、調べきれなかったときが 3 になる。
 

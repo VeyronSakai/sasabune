@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "engine": {
-      "command": "cargo",
-      "args": ["run", "--quiet", "--package", "engine-tool", "--", "mcp"]
-    }
-  }
-}
