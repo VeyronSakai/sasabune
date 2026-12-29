@@ -1,39 +1,39 @@
-# ゲームの書き方
+# Writing a game
 
-ゲームは `games/<名前>` に置く Rust のパッケージで、シーンの JSON とロジックのコードからなる。
+A game is a Rust package in `games/<name>`, made of scene JSON files and logic code.
 
-## 作業の流れ
+## Workflow
 
-1. `new_game` でひな形を作る。
-2. `assets/` のシーンと `src/lib.rs` を書く。
-3. `check` でシーンを、`test` でロジックを確かめる。
-4. `query` で状態を、`shot` で見た目を確かめる。
-5. パズルのように状態の数が限られるなら、`rules` を書いて `explore` で詰みを探す。
+1. Create a skeleton with `new_game`.
+2. Write the scenes in `assets/` and the logic in `src/lib.rs`.
+3. Check the scenes with `check` and the logic with `test`.
+4. Inspect the state with `query` and the visuals with `shot`.
+5. If the number of states is limited, as in a puzzle, write `rules` and look for dead ends with `explore`.
 
-MCP の道具は次のコマンドと同じ処理をする。使える指定はコマンドを付けずに実行すると出る。
+The MCP tools do the same work as the commands below. Run a game without a command to see the available options.
 
 ```bash
-cargo run -p engine-tool -- new <名前>
-cargo run -p <名前> -- check
-cargo run -p <名前> -- query --ticks 60 --entity Main/Player
-cargo run -p <名前> -- query --ticks 600 --every 60 --entity Main/Player --inputs target/inputs.json
-cargo run -p <名前> -- shot --output target/a.png --ticks 60
-cargo run -p <名前> -- run
-cargo run -p <名前> -- view
-cargo test -p <名前>
+cargo run -p engine-tool -- new <name>
+cargo run -p <name> -- check
+cargo run -p <name> -- query --ticks 60 --entity Main/Player
+cargo run -p <name> -- query --ticks 600 --every 60 --entity Main/Player --inputs target/inputs.json
+cargo run -p <name> -- shot --output target/a.png --ticks 60
+cargo run -p <name> -- run
+cargo run -p <name> -- view
+cargo test -p <name>
 ```
 
-`run` は窓を開いて遊ぶ。`view` は、一時停止、巻き戻し、選んだものの定義場所の表示ができる。
+`run` opens a window to play in. `view` can pause, rewind and show where a selected object is defined.
 
-`query` に `--every` を付けると、その間隔ごとの状態が並ぶ。入力のファイルには 1 回分ずつの入力を並べ、同じ入力が続くところは `repeat` でまとめる。
+With `--every`, `query` lists the state at that interval. An input file lists one input per tick, and `repeat` groups consecutive identical inputs.
 
 ```json
 [{ "repeat": 60, "input": { "x": 1 } }, { "x": 0 }]
 ```
 
-## シーン
+## Scenes
 
-ファイル名は `<名前>.scene.json` にする。プレハブはなく、シーンの中に別のシーンを置く。
+Name the files `<name>.scene.json`. There are no prefabs: place a scene inside another scene instead.
 
 ```json
 {
@@ -53,38 +53,38 @@ cargo test -p <名前>
 }
 ```
 
-- 引数の型は `bool`、`i32`、`u32`、`f32`、`string`。既定値が必要で、使わない引数はエラーになる。
-- 置く側が変えられるのは `args` と `transform` だけ。`scene` を書いたエンティティには `components` と `children` を書けない。
-- `root` には `transform` を書けない。
-- 同じ親の下では名前を重ねられない。
-- `$` で始まる文字列は `$$` と書く。
+- Parameter types are `bool`, `i32`, `u32`, `f32` and `string`. A default value is required, and an unused parameter is an error.
+- The placing scene can change only `args` and `transform`. An entity with `scene` cannot have `components` or `children`.
+- `root` cannot have a `transform`.
+- Names must be unique among the children of one parent.
+- Write a string that starts with `$` as `$$`.
 
-右手系で、Y が上、-Z が前、1 単位は 1 メートル。回転は度数で書く。2D は XY 平面に置き、Z が大きいものほど手前に描く。
+Coordinates are right-handed: Y is up, -Z is forward, and 1 unit is 1 meter. Rotations are in degrees. 2D content sits on the XY plane, and a larger Z is drawn closer to the viewer.
 
-## 用意されたコンポーネント
+## Built-in components
 
-項目の一覧は `schema` で分かる。
+Use `schema` to list the fields.
 
-| 名前 | 内容 |
+| Name | Description |
 |---|---|
-| `Camera` | 映す範囲と背景の色。`{"projection": {"orthographic": {"width": 9, "height": 16}}, "background": [0, 0, 0]}` か `{"perspective": {"fov": 60}}` |
-| `Sprite` | 画像か、色を付けた長方形 |
-| `Text` | 文字。中央ぞろえ |
-| `Mesh` | 箱（`box`）、球（`sphere`）、円柱（`cylinder`） |
-| `Model` | glTF のモデル。`.glb` にまとめる |
-| `Sun` | 平行光線と影。3D では必ず置く |
-| `UiRect` | UI の範囲。`Sprite`、`Text`、`Button` と一緒に付ける |
-| `Button` | 押せる範囲 |
-| `Hidden` | 自分と子を描かず、ボタンも押せなくする。物理には影響しない |
-| `Music` | 繰り返し流す音楽 |
+| `Camera` | Visible area and background color. `{"projection": {"orthographic": {"width": 9, "height": 16}}, "background": [0, 0, 0]}` or `{"perspective": {"fov": 60}}` |
+| `Sprite` | An image or a colored rectangle |
+| `Text` | Text, centered |
+| `Mesh` | A box (`box`), sphere (`sphere`) or cylinder (`cylinder`) |
+| `Model` | A glTF model, packed as a single `.glb` |
+| `Sun` | Directional light and shadows. Always place one in 3D |
+| `UiRect` | A UI area. Use it together with `Sprite`, `Text` or `Button` |
+| `Button` | A pressable area |
+| `Hidden` | Stops drawing the entity and its children, and disables their buttons. Does not affect physics |
+| `Music` | Looping music |
 
-色は 0 から 1 の `[赤, 緑, 青, 不透明度]`。画像は PNG と JPEG、音は WAV、OGG、MP3、FLAC を使える。
+Colors are `[red, green, blue, opacity]` from 0 to 1. Images can be PNG or JPEG, and sounds can be WAV, OGG, MP3 or FLAC.
 
-UI の単位は画面の短い辺を 360 とする長さ。中心は「親の左下 + 親の大きさ × `anchor` + `offset`」、大きさは「`size` + 親の大きさ × `fill`」になる。
+UI lengths are in units where the shorter side of the screen is 360. The center is "bottom left of the parent + parent size × `anchor` + `offset`", and the size is "`size` + parent size × `fill`".
 
-UI は画面の形に合わせて並べ替わらない。縦画面と横画面のどちらで遊ぶかを決めて配置する。
+The UI does not rearrange itself to fit the shape of the screen. Decide whether the game is played in portrait or landscape before laying it out.
 
-3D では、カメラ、`Sun`、床、動くものを次のように置く。光は `Sun` の前（-Z）へ進むので、X の回転を負にすると上から照らす。
+In 3D, place a camera, a `Sun`, a floor and a moving object as follows. Light travels toward the front (-Z) of the `Sun`, so a negative X rotation lights the scene from above.
 
 ```json
 {
@@ -120,11 +120,11 @@ UI は画面の形に合わせて並べ替わらない。縦画面と横画面�
 }
 ```
 
-カメラに対象を追わせるには、物理の後の処理で、対象の位置にずれを足して `world.transform_mut(camera)` に入れる。例は `games/marble` にある。
+To make the camera follow a target, add an offset to the target's position in a system that runs after physics, and store it through `world.transform_mut(camera)`. See `games/marble` for an example.
 
-## ロジック
+## Logic
 
-`Game` を実装し、状態を進める関数を `systems` に書いた順に動かす。1 秒は 60 回で、`engine::TICKS_PER_SECOND` を使う。
+Implement `Game`. The functions that advance the state run in the order listed in `systems`. There are 60 ticks per second; use `engine::TICKS_PER_SECOND`.
 
 ```rust
 fn hurt(world: &mut World, input: &Input) {
@@ -137,14 +137,14 @@ fn hurt(world: &mut World, input: &Input) {
 }
 ```
 
-- 次の状態は今の `World` と入力だけで決める。時刻や `HashMap`、標準の `f32::sin` などは使えない。三角関数は `engine::libm`、乱数は `world.random_u64()` を使う。
-- 状態はすべてコンポーネントに置く。`static` な変数や `#[serde(skip)]` を使わない。
-- 消すには `world.despawn`、後でまた使うものを隠すには `Hidden` を付ける。
-- 実行中にシーンを置くには `world.spawn_scene(パス, 名前, json!({ 引数 }), 親, Transform)` を使う。1 つずつ作るなら `world.spawn(名前, 親, Transform)` と `world.insert` を使う。
-- 別の面に進むときと最初からやり直すときは、`world.change_scene(パス, json!({ 引数 }))` を使う。その回の処理が終わった後ですべてを消し、シーンを開く。残るのは経過した回数と乱数だけなので、引き継ぐ値は引数で渡す。
-- 音は `world.play(パス)` で鳴らす。パスはコンポーネントに `AssetPath` 型の項目を作り、シーンに書く。ファイルがなければ `check` で分かる。
+- The next state must depend only on the current `World` and the input. The clock, `HashMap` and standard functions such as `f32::sin` are not allowed. Use `engine::libm` for trigonometry and `world.random_u64()` for random numbers.
+- Keep all state in components. Do not use `static` variables or `#[serde(skip)]`.
+- Use `world.despawn` to remove an entity, and `Hidden` to hide one you will use again.
+- To place a scene at run time, use `world.spawn_scene(path, name, json!({ args }), parent, Transform)`. To build entities one at a time, use `world.spawn(name, parent, Transform)` and `world.insert`.
+- To move to another level or start over, use `world.change_scene(path, json!({ args }))`. It removes everything after the current tick finishes and then opens the scene. Only the tick count and the random state survive, so pass any values to carry over as arguments.
+- Play sounds with `world.play(path)`. Give a component a field of type `AssetPath` and write the path in the scene. `check` reports missing files.
 
-`World` でよく使う関数は次のとおり。
+These are the most commonly used `World` functions.
 
 ```rust
 fn query<T>(&self) -> impl Iterator<Item = (Entity, &T)>
@@ -157,24 +157,24 @@ fn transform_mut(&mut self, entity: Entity) -> Option<&mut Transform>
 fn children(&self, entity: Entity) -> &[Entity]
 fn parent(&self, entity: Entity) -> Option<Entity>
 fn name(&self, entity: Entity) -> Option<&str>
-fn path(&self, entity: Entity) -> Option<String>  // 例: "Main/Player"
+fn path(&self, entity: Entity) -> Option<String>  // e.g. "Main/Player"
 fn tick(&self) -> u64
 ```
 
-## 操作
+## Input
 
-`Game::input` で、画面と機器の状態をゲームの入力に変える。ゲームのロジックからは機器の状態に触れない。
+`Game::input` turns the state of the screen and devices into the game's input. The game logic never touches device state.
 
-- キー: `frame.held(Key::Left)`、`frame.pressed(Key::Space)`
-- ボタン: `frame.clicked::<Restart>()`。ボタンのエンティティに自分のコンポーネント `Restart` を付けておく。値も読めるので、`LevelButton { level: 3 }` のように使える。
-- 押し続けるボタン: `frame.holding::<Control>()`。指ごとに調べるので、移動とジャンプを同時に押せる。
-- 払う動き: `frame.swiped()`
-- 2D で押した位置: `frame.pointer_on_plane()`
-- 指そのもの: `frame.pointer()`、すべての指なら `frame.devices.pointers`。`position` と `start`（押し始めた位置）は UI の単位で、左下からの位置を表す。引いて操作するなら `pointer.position - pointer.start` を使う。
+- Keys: `frame.held(Key::Left)`, `frame.pressed(Key::Space)`
+- Buttons: `frame.clicked::<Restart>()`. Attach your own `Restart` component to the button entity. Its values are readable too, so you can use something like `LevelButton { level: 3 }`.
+- Held buttons: `frame.holding::<Control>()`. Each finger is checked separately, so a player can move and jump at the same time.
+- Swipes: `frame.swiped()`
+- Position pressed in 2D: `frame.pointer_on_plane()`
+- The finger itself: `frame.pointer()`, or `frame.devices.pointers` for all fingers. `position` and `start` (where the press began) are in UI units, measured from the bottom left. For drag controls, use `pointer.position - pointer.start`.
 
-キーは `Up`、`Down`、`Left`、`Right`、`Space`、`Enter`、`Escape`、`Char('A')` など。指の `phase` は `Pressed`（この回に押した）、`Held`、`Released`（この回に離した）のどれか。
+Keys include `Up`, `Down`, `Left`, `Right`, `Space`, `Enter`, `Escape` and `Char('A')`. The `phase` of a finger is `Pressed` (pressed on this tick), `Held` or `Released` (released on this tick).
 
-テストでは `Devices::click(world, "Main/Restart")` で、ボタンを押した状態を作れる。隠れているボタンなら `None` になる。
+In tests, `Devices::click(world, "Main/Restart")` creates the state in which that button is clicked. It returns `None` if the button is hidden.
 
 ```rust
 let mut simulation =
@@ -186,60 +186,60 @@ let input = Main::input(&Frame { world: simulation.world(), devices: &devices })
 simulation.step(&input);
 ```
 
-## 物理
+## Physics
 
-`register` で `physics::d2::register(registry)`、`systems` で `physics::d2::system()` を呼ぶ。3D なら `d3` を使う。速度を決める処理の後、結果を見る処理の前に置く。
+Call `physics::d2::register(registry)` in `register` and `physics::d2::system()` in `systems`. Use `d3` for 3D. Place it after the systems that set velocities and before the systems that read the results.
 
 ```json
 "Body2d": { "kind": "dynamic", "lock_rotation": true },
 "Collider2d": { "shape": { "capsule": { "height": 1.8, "radius": 0.4 } } }
 ```
 
-- 形は `{"box": [幅, 高さ]}`、`{"ball": 半径}`、`{"capsule": {...}}`。`Body` を付けなければ動かない壁になる。
-- 動かすときは `Body` の `velocity` を変える。
-- `"sensor": true` の当たり判定は、通り抜けられるが重なりは分かる。
-- コードでの型の名前は `physics::d2::Body` と `physics::d2::Collider`、シーンでの名前は `Body2d` と `Collider2d` になる。3D も同じ形で、`d3` と `Body3d` を使う。
+- Shapes are `{"box": [width, height]}`, `{"ball": radius}` and `{"capsule": {...}}`. Without a `Body`, a collider is an immovable wall.
+- To move a body, change the `velocity` of its `Body`.
+- A collider with `"sensor": true` can be passed through but still reports overlaps.
+- The types are named `physics::d2::Body` and `physics::d2::Collider` in code, and `Body2d` and `Collider2d` in scenes. 3D works the same way, with `d3` and `Body3d`.
 
-物理の結果は次の関数で調べる。3D では `Vec2` にあたる値が 3 つの数になる。
+Use these functions to read the results. In 3D, the two-number vectors have three numbers.
 
 ```rust
-fn touches(world: &World, entity: Entity) -> Vec<Touch>  // 触れている相手
-fn grounded(world: &World, entity: Entity) -> bool       // 足場に乗っているか
+fn touches(world: &World, entity: Entity) -> Vec<Touch>  // what the entity is touching
+fn grounded(world: &World, entity: Entity) -> bool       // whether it stands on something
 fn raycast(world: &World, from: [f32; 2], direction: [f32; 2], distance: f32, ignore: Option<Entity>)
-    -> Option<(Entity, f32)>                             // 線が最初に当たる相手と距離
+    -> Option<(Entity, f32)>                             // the first entity hit and its distance
 ```
 
-`Touch` の `other` は相手、`normal` は相手から自分へ向かう向き。センサーとの重なりでは `normal` が 0 になる。
+In a `Touch`, `other` is the other entity and `normal` points from it toward this entity. For overlaps with a sensor, `normal` is 0.
 
-## 詰みの検査
+## Finding dead ends
 
-`Game::rules` に、選べる操作、常に成り立つ条件、クリアの条件を書く。手数のようにルールに影響しない値は別のコンポーネントに分け、`const RECORD_ONLY: bool = true;` を付ける。付けないと、状態の数が限りなく増える。例は `games/escape` と `games/sokoban` にある。
+In `Game::rules`, write the available actions, the conditions that must always hold and the condition for clearing the game. Move values that do not affect the rules, such as a move counter, into a separate component with `const RECORD_ONLY: bool = true;`. Without it, the number of states grows without limit. See `games/escape` and `games/sokoban` for examples.
 
-## iOS と Android
+## iOS and Android
 
-`src/lib.rs` に `app::mobile!(Main);` を書き、`mobile.json` にアプリの名前と ID を書く。どちらもひな形に入っている。
+Write `app::mobile!(Main);` in `src/lib.rs`, and the app name and ID in `mobile.json`. The skeleton already includes both.
 
 ```bash
-cargo run -p engine-tool -- build ios <名前>
-cargo run -p engine-tool -- build android <名前>
+cargo run -p engine-tool -- build ios <name>
+cargo run -p engine-tool -- build android <name>
 ```
 
-iOS はシミュレータ用のアプリ、Android は APK ができる。`--release` で配布用、iOS の `--device` で実機用になる。実機に入れるには `mobile.json` の `ios_team` に Apple の開発チームの ID を書く。Android の配布用のファイル（AAB）には署名が付かないので、自分の鍵で署名する。
+This builds a simulator app for iOS and an APK for Android. Add `--release` for a distribution build, and `--device` on iOS for a physical device. To install on a device, set `ios_team` in `mobile.json` to your Apple development team ID. The Android distribution file (AAB) is unsigned, so sign it with your own key.
 
-| `mobile.json` の項目 | 内容 |
+| `mobile.json` field | Description |
 |---|---|
-| `name`、`id`、`version`、`build` | アプリの名前、ストアで見分ける ID、版、版ごとに増やす番号 |
-| `landscape` | 横画面にするなら `true` |
-| `icon` | 1024x1024 の PNG |
-| `plugins` | 使うプラグインのフォルダ。例: `["plugins/fake_ads"]` |
-| `ios_info` | `Info.plist` に足す項目 |
-| `android_meta_data` | `AndroidManifest.xml` に足す `meta-data` |
+| `name`, `id`, `version`, `build` | App name, store ID, version, and a number that increases with each version |
+| `landscape` | `true` for landscape |
+| `icon` | A 1024x1024 PNG |
+| `plugins` | Folders of the plugins to use, e.g. `["plugins/fake_ads"]` |
+| `ios_info` | Entries to add to `Info.plist` |
+| `android_meta_data` | `meta-data` to add to `AndroidManifest.xml` |
 
-必要な道具は、iOS が Xcode、Android が SDK、NDK、Gradle。場所は環境変数 `IOS_DEVELOPER_DIR`、`ANDROID_HOME`、`ANDROID_NDK_HOME`、`GRADLE` で指定できる。
+iOS builds need Xcode. Android builds need the SDK, the NDK and Gradle. You can set their locations with the environment variables `IOS_DEVELOPER_DIR`, `ANDROID_HOME`, `ANDROID_NDK_HOME` and `GRADLE`.
 
-## ネイティブの SDK
+## Native SDKs
 
-広告や課金の SDK は、`plugins/<名前>` に Swift と Java で書いたプラグインから呼ぶ。`plugins/fake_ads` を写して作る。
+Call ad and purchase SDKs from a plugin written in Swift and Java in `plugins/<name>`. Start from a copy of `plugins/fake_ads`.
 
 ```json
 {
@@ -252,9 +252,9 @@ iOS はシミュレータ用のアプリ、Android は APK ができる。`--rel
 }
 ```
 
-ゲームからは `world.call_native("ads", json!({ "show": "rewarded" }))` で頼む。返事は後の回に `frame.devices.native` に届くので、`Game::input` でゲームの入力に変える。返事も入力として記録されるので、再生のときに SDK は要らない。例は `games/jumper` にある。
+The game sends a request with `world.call_native("ads", json!({ "show": "rewarded" }))`. The reply arrives in `frame.devices.native` on a later tick, so turn it into the game's input in `Game::input`. Replies are recorded as input, so replays do not need the SDK. See `games/jumper` for an example.
 
-パソコンの `run` と `view` では、プラグインの代わりに返事をする処理をゲームの `main` で登録する。
+For `run` and `view` on a computer, register a function in the game's `main` that replies in place of the plugin.
 
 ```rust
 use std::process::ExitCode;
@@ -269,4 +269,4 @@ fn main() -> ExitCode {
 }
 ```
 
-返した値は同じプラグインからの返事として届く。`None` を返した要求はターミナルに表示される。iOS と Android はこの `main` を通らないので、代役は使われない。
+The returned value arrives as a reply from the same plugin. Requests answered with `None` are printed to the terminal. iOS and Android do not run this `main`, so the stand-in is never used there.
