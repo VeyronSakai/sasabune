@@ -1,0 +1,28 @@
+name: Build Mobile
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, platform: ios, target: aarch64-apple-ios-sim }
+          - { os: ubuntu-latest, platform: android, target: aarch64-linux-android }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      TARGET: ${{ matrix.target }}
+      PLATFORM: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install 1.90.0 --profile minimal --target "$TARGET" && rustup default 1.90.0
+      - run: cargo run -p engine-tool -- build "$PLATFORM" jumper
