@@ -103,7 +103,7 @@ impl Loader {
             .into_iter()
             .map(|(mut problem, placed_by)| {
                 if let Some(file) = placed_by {
-                    problem.message += &format!("（`{file}` から置いたとき）");
+                    problem.message += &format!(" (when placed from `{file}`)");
                 }
                 problem
             })
@@ -136,7 +136,7 @@ impl Loader {
         world: &mut World,
     ) -> Option<Entity> {
         if !self.assets.contains(path) {
-            let message = format!("`{path}` がありません");
+            let message = format!("`{path}` does not exist");
             self.report(Diagnostic::new(path, "", "missing-asset", message), None);
             return None;
         }
@@ -194,21 +194,24 @@ impl Loader {
     fn check_source(&mut self, path: &str, scene: &SceneSource) {
         for (name, param) in &scene.params {
             if !param.r#type.accepts(&param.default) {
-                let message =
-                    format!("既定値 {} は {:?} ではありません", param.default, param.r#type);
+                let message = format!(
+                    "the default value {} is not of type {:?}",
+                    param.default, param.r#type
+                );
                 let at = format!("params.{name}.default");
                 self.report(Diagnostic::new(path, at, "param-type", message), None);
             }
         }
         if scene.root.transform.is_some() {
-            let message = "シーンの一番上には transform を書けません。置く側で指定してください";
+            let message =
+                "the root of a scene cannot have a transform. Set it where the scene is placed";
             let at = "root.transform";
             self.report(Diagnostic::new(path, at, "root-transform", message), None);
         }
         let mut used = BTreeSet::new();
         self.check_node(path, "root", &scene.root, &mut used);
         for name in scene.params.keys().filter(|name| !used.contains(*name)) {
-            let message = format!("引数 `{name}` はどこでも使われていません");
+            let message = format!("parameter `{name}` is never used");
             let at = format!("params.{name}");
             self.report(Diagnostic::new(path, at, "unused-param", message), None);
         }
@@ -216,16 +219,16 @@ impl Loader {
 
     fn check_node(&mut self, path: &str, at: &str, node: &NodeSource, used: &mut BTreeSet<String>) {
         if node.name.is_empty() || node.name.contains('/') {
-            let message = format!("名前 `{}` は空か、`/` を含んでいます", node.name);
+            let message = format!("the name `{}` is empty or contains `/`", node.name);
             self.report(Diagnostic::new(path, join(at, "name"), "invalid-name", message), None);
         }
         if node.scene.is_some() && !(node.components.is_empty() && node.children.is_empty()) {
-            let message = "scene を書いたエンティティには components と children を書けません。\
-                           変えたい値は置くシーンの引数にしてください";
+            let message = "an entity with scene cannot have components or children. \
+                           Make the values to change parameters of the placed scene";
             self.report(Diagnostic::new(path, at, "scene-override", message), None);
         }
         if node.scene.is_none() && !node.args.is_empty() {
-            let message = "args は scene と一緒に書いてください";
+            let message = "args can only be used together with scene";
             self.report(
                 Diagnostic::new(path, join(at, "args"), "args-without-scene", message),
                 None,
@@ -239,7 +242,7 @@ impl Loader {
         for (index, child) in node.children.iter().enumerate() {
             let at = format!("{at}.children[{index}]");
             if !names.insert(&child.name) {
-                let message = format!("同じ親の下に `{}` が 2 つあります", child.name);
+                let message = format!("the same parent has two children named `{}`", child.name);
                 self.report(
                     Diagnostic::new(path, join(&at, "name"), "duplicate-name", message),
                     None,
@@ -260,7 +263,7 @@ struct Expansion<'a> {
 
 impl Expansion<'_> {
     fn report(&mut self, at: impl Into<String>, code: &'static str, message: impl Into<String>) {
-        let (file, outer) = self.stack.split_last().expect("展開中のシーンがある");
+        let (file, outer) = self.stack.split_last().expect("a scene is being expanded");
         self.loader.report(Diagnostic::new(file, at, code, message), outer.last());
     }
 
@@ -290,12 +293,15 @@ impl Expansion<'_> {
         self.count += 1;
         if self.count > MAX_ENTITIES {
             if self.count == MAX_ENTITIES + 1 {
-                let message = format!("エンティティが {MAX_ENTITIES} 個を超えました");
+                let message = format!("there are more than {MAX_ENTITIES} entities");
                 self.report(at, "too-many-entities", message);
             }
             return None;
         }
-        let entity = self.world.spawn(name, parent, transform).expect("親は展開中に消えない");
+        let entity = self
+            .world
+            .spawn(name, parent, transform)
+            .expect("the parent stays alive during expansion");
         if let Some(file) = self.stack.last() {
             self.world.set_origin(entity, format!("{file}#{at}"));
         }
@@ -310,7 +316,7 @@ impl Expansion<'_> {
         Some(entity)
     }
 
-    #[expect(clippy::too_many_arguments, reason = "node と同じ文脈をそのまま受け取る")]
+    #[expect(clippy::too_many_arguments, reason = "takes the same context as node")]
     fn place(
         &mut self,
         path: &str,
@@ -322,11 +328,11 @@ impl Expansion<'_> {
         transform: Transform,
     ) -> Option<Entity> {
         if !self.loader.assets.contains(path) {
-            self.report(join(at, "scene"), "missing-asset", format!("`{path}` がありません"));
+            self.report(join(at, "scene"), "missing-asset", format!("`{path}` does not exist"));
             return None;
         }
         if self.stack.iter().any(|open| open == path) {
-            let message = format!("シーンが循環しています: {} -> {path}", self.stack.join(" -> "));
+            let message = format!("scenes form a cycle: {} -> {path}", self.stack.join(" -> "));
             self.report(join(at, "scene"), "scene-cycle", message);
             return None;
         }
@@ -353,7 +359,7 @@ impl Expansion<'_> {
         for (key, value) in given {
             let at = join(at, &format!("args.{key}"));
             let Some(param) = scene.params.get(key) else {
-                self.report(at, "unknown-arg", format!("`{path}` に引数 `{key}` はありません"));
+                self.report(at, "unknown-arg", format!("`{path}` has no parameter `{key}`"));
                 continue;
             };
             let value = match outer {
@@ -364,11 +370,7 @@ impl Expansion<'_> {
             if param.r#type.accepts(&value) {
                 args.insert(key.clone(), value);
             } else {
-                self.report(
-                    at,
-                    "arg-type",
-                    format!("{value} は {:?} ではありません", param.r#type),
-                );
+                self.report(at, "arg-type", format!("{value} is not of type {:?}", param.r#type));
             }
         }
         args
@@ -394,7 +396,7 @@ impl Expansion<'_> {
         match self.loader.registry.read(name, &value) {
             None => {
                 let known = self.loader.registry.names().join(", ");
-                let message = format!("コンポーネント `{name}` はありません。使えるもの: {known}");
+                let message = format!("there is no component `{name}`. Available: {known}");
                 self.report(at, "unknown-component", message);
             }
             Some(Err(error)) => {
@@ -403,7 +405,7 @@ impl Expansion<'_> {
             Some(Ok(read)) => {
                 for asset in read.assets {
                     if !self.loader.assets.contains(&asset) {
-                        self.report(at, "missing-asset", format!("`{asset}` がありません"));
+                        self.report(at, "missing-asset", format!("`{asset}` does not exist"));
                     }
                 }
                 read.component.insert(self.world, entity);
@@ -420,7 +422,7 @@ impl Expansion<'_> {
                 Text::Param(name) => {
                     let found = args.get(name).cloned();
                     if found.is_none() {
-                        let message = format!("引数 `{name}` は params にありません");
+                        let message = format!("parameter `{name}` is not in params");
                         self.report(at, "unknown-param", message);
                     }
                     found

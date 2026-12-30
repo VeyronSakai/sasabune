@@ -2,7 +2,7 @@
 
 A game engine written in Rust, built for AI agents to write, run and check games. It runs 2D and 3D games on macOS, iOS and Android.
 
-It is at an early stage. The sample games have run on an iPhone, but not yet on a physical Android device. Command output and the text in the sample games are currently in Japanese.
+It is at an early stage. The sample games have run on an iPhone, but not yet on a physical Android device. The text in the sample games is currently in Japanese.
 
 - [Writing a game](docs/guide.md)
 

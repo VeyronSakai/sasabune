@@ -39,5 +39,5 @@ pub(crate) fn load(
 }
 
 fn missing_start(scene: &str) -> Diagnostic {
-    Diagnostic::new(scene, "", "missing-start-scene", "最初に開くシーンがありません")
+    Diagnostic::new(scene, "", "missing-start-scene", "the scene to open first does not exist")
 }

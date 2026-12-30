@@ -74,7 +74,7 @@ impl Registry {
             schema: |generator| generator.subschema_for::<T>().into(),
         };
         let old = self.entries.insert(T::NAME, entry);
-        assert!(old.is_none(), "コンポーネント `{}` が 2 回登録されています", T::NAME);
+        assert!(old.is_none(), "component `{}` is registered twice", T::NAME);
         self
     }
 

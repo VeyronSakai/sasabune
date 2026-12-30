@@ -30,7 +30,7 @@ pub(crate) struct Entities {
 impl Entities {
     pub fn spawn(&mut self) -> Entity {
         let index = self.free.pop().unwrap_or_else(|| {
-            let index = u32::try_from(self.generations.len()).expect("エンティティが多すぎます");
+            let index = u32::try_from(self.generations.len()).expect("too many entities");
             self.generations.push(0);
             index
         });

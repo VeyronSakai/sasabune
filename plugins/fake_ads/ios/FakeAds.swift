@@ -4,7 +4,7 @@ import UIKit
 final class FakeAds: EnginePlugin {
     func call(_ payload: [String: Any]) {
         guard payload["show"] as? String == "rewarded" else {
-            return Engine.reply("ads", ["error": "知らない要求です"])
+            return Engine.reply("ads", ["error": "unknown request"])
         }
         let alert = UIAlertController(
             title: "広告の見本", message: "最後まで見ると、ごほうびがもらえます。", preferredStyle: .alert)

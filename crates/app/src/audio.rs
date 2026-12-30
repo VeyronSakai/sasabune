@@ -17,7 +17,7 @@ impl Audio {
     pub fn new() -> Option<Self> {
         AudioManager::new(AudioManagerSettings::default())
             .map(|manager| Self { manager, sounds: BTreeMap::new(), music: None })
-            .inspect_err(|error| eprintln!("音を出せません: {error}"))
+            .inspect_err(|error| eprintln!("cannot open the audio output: {error}"))
             .ok()
     }
 
@@ -49,7 +49,7 @@ impl Audio {
     }
 
     fn start(&mut self, data: StaticSoundData) -> Option<StaticSoundHandle> {
-        self.manager.play(data).inspect_err(|error| eprintln!("音を鳴らせません: {error}")).ok()
+        self.manager.play(data).inspect_err(|error| eprintln!("cannot play a sound: {error}")).ok()
     }
 
     fn load(&mut self, assets: &Assets, path: &str) -> Option<StaticSoundData> {

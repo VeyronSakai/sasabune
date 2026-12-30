@@ -14,7 +14,7 @@ impl<'de> Deserialize<'de> for Strict {
             type Value = Strict;
 
             fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-                f.write_str("JSON の値")
+                f.write_str("a JSON value")
             }
             fn visit_unit<E>(self) -> Result<Strict, E> {
                 Ok(Strict(Value::Null))
@@ -46,7 +46,7 @@ impl<'de> Deserialize<'de> for Strict {
                 while let Some(key) = access.next_key::<String>()? {
                     let Strict(value) = access.next_value()?;
                     if map.contains_key(&key) {
-                        return Err(de::Error::custom(format!("キー `{key}` が重複しています")));
+                        return Err(de::Error::custom(format!("duplicate key `{key}`")));
                     }
                     map.insert(key, value);
                 }
@@ -83,7 +83,7 @@ pub(crate) fn read<T: DeserializeOwned>(value: &Value) -> Result<T, ReadError> {
             let at = if at == "." { String::new() } else { at };
             Err(ReadError { at, message: error.to_string() })
         }
-        (Ok(_), Some(at)) => Err(ReadError { at, message: "型にない項目です".into() }),
+        (Ok(_), Some(at)) => Err(ReadError { at, message: "this field is not in the type".into() }),
         (Ok(read), None) => Ok(read),
     }
 }
@@ -104,6 +104,6 @@ mod tests {
     #[test]
     fn 深い場所でもキーの重複を断る() {
         let error = parse(r#"{"a": [{"b": 1, "b": 2}]}"#).unwrap_err();
-        assert!(error.to_string().contains("`b` が重複"), "{error}");
+        assert!(error.to_string().contains("duplicate key `b`"), "{error}");
     }
 }

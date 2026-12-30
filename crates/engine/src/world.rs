@@ -124,7 +124,7 @@ impl<T: Resource> AnyResource for T {
 }
 
 fn feed(hasher: &mut Xxh3, value: &impl Serialize) {
-    let bytes = postcard::to_allocvec(value).expect("状態を直列化できません");
+    let bytes = postcard::to_allocvec(value).expect("the state cannot be serialized");
     hasher.update(&bytes);
 }
 
@@ -210,13 +210,13 @@ impl World {
     ) -> Result<Entity, Vec<Diagnostic>> {
         let failed = |code, message: &str| Err(vec![Diagnostic::new(path, "", code, message)]);
         let Value::Object(args) = args else {
-            return failed("invalid-args", "引数は JSON のオブジェクトで渡してください");
+            return failed("invalid-args", "the arguments must be a JSON object");
         };
         if parent.is_some_and(|parent| !self.contains(parent)) {
-            return failed("missing-parent", "親のエンティティがありません");
+            return failed("missing-parent", "the parent entity does not exist");
         }
         let Some(loader) = self.loader.clone() else {
-            return failed("no-scenes", "シーンから始めた World ではありません");
+            return failed("no-scenes", "this World was not started from a scene");
         };
         let mut loader = loader.borrow_mut();
         let args = args.into_iter().collect();
@@ -239,7 +239,7 @@ impl World {
     /// beforehand by `check`.
     pub fn change_scene(&mut self, path: impl Into<String>, args: Value) {
         let Value::Object(args) = args else {
-            panic!("change_scene の引数は JSON のオブジェクトで渡してください");
+            panic!("the arguments of change_scene must be a JSON object");
         };
         self.next_scene = Some((path.into(), args.into_iter().collect()));
     }
@@ -247,7 +247,7 @@ impl World {
     pub(crate) fn finish_scene_change(&mut self) {
         let Some((path, args)) = self.next_scene.take() else { return };
         let Some(loader) = self.loader.clone() else {
-            panic!("シーンから始めた World ではありません");
+            panic!("this World was not started from a scene");
         };
         self.entities = Entities::default();
         self.nodes.clear();
@@ -257,7 +257,7 @@ impl World {
         let mut loader = loader.borrow_mut();
         loader.place(&path, &args, None, None, Transform::IDENTITY, self);
         let problems = loader.finish();
-        assert!(problems.is_empty(), "`{path}` を開けません: {problems:#?}");
+        assert!(problems.is_empty(), "cannot open `{path}`: {problems:#?}");
     }
 
     /// The number of ticks advanced since the start.
@@ -434,12 +434,12 @@ impl World {
             .columns
             .entry(T::NAME)
             .or_insert_with(|| (TypeId::of::<T>(), Box::new(Column::<T>(Vec::new()))));
-        assert!(
-            *id == TypeId::of::<T>(),
-            "`{}` という名前のコンポーネントが 2 つあります",
-            T::NAME
-        );
-        let column = &mut column.as_any_mut().downcast_mut::<Column<T>>().expect("型は確認済み").0;
+        assert!(*id == TypeId::of::<T>(), "two components are named `{}`", T::NAME);
+        let column = &mut column
+            .as_any_mut()
+            .downcast_mut::<Column<T>>()
+            .expect("the type was already checked")
+            .0;
         let index = entity.index as usize;
         if column.len() <= index {
             column.resize_with(index + 1, || None);

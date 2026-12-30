@@ -45,8 +45,8 @@ mod ios {
             std::env::current_exe().and_then(|exe| Assets::open(exe.with_file_name("assets")));
         let result = match (opened, EventLoop::new()) {
             (Ok(assets), Ok(event_loop)) => super::run::<G>(assets, event_loop),
-            (Err(error), _) => return eprintln!("アセットを開けません: {error}"),
-            (_, Err(error)) => return eprintln!("始められません: {error}"),
+            (Err(error), _) => return eprintln!("cannot open the assets: {error}"),
+            (_, Err(error)) => return eprintln!("cannot start: {error}"),
         };
         if let Err(error) = result {
             eprintln!("{error:?}");
@@ -77,7 +77,7 @@ mod ios {
             [plugin, payload].map(|text| unsafe { CStr::from_ptr(text) }.to_string_lossy());
         match serde_json::from_str(&payload) {
             Ok(payload) => native::deliver(NativeMessage { plugin: plugin.into_owned(), payload }),
-            Err(error) => eprintln!("{plugin}: 返事が JSON ではありません: {error}"),
+            Err(error) => eprintln!("{plugin}: the reply is not JSON: {error}"),
         }
     }
 }
@@ -109,12 +109,12 @@ mod android {
         let target = app.clone();
         native::set_handler(move |message| {
             if let Err(error) = send(&target, message) {
-                eprintln!("{}: 要求を渡せません: {error}", message.plugin);
+                eprintln!("{}: cannot pass on the request: {error}", message.plugin);
             }
         });
         let assets = match open(&app) {
             Ok(assets) => assets,
-            Err(error) => return eprintln!("アセットを開けません: {error}"),
+            Err(error) => return eprintln!("cannot open the assets: {error}"),
         };
         match EventLoop::builder().with_android_app(app).build() {
             Ok(event_loop) => {
@@ -122,7 +122,7 @@ mod android {
                     eprintln!("{error:?}");
                 }
             }
-            Err(error) => eprintln!("始められません: {error}"),
+            Err(error) => eprintln!("cannot start: {error}"),
         }
         // winit cannot be started twice in one process, so exit the process once the screen closes.
         std::process::exit(0);
@@ -175,7 +175,7 @@ mod android {
         let (plugin, payload) = read.resolve::<LogErrorAndDefault>();
         match serde_json::from_str(&payload) {
             Ok(payload) => native::deliver(NativeMessage { plugin, payload }),
-            Err(error) => eprintln!("{plugin}: 返事が JSON ではありません: {error}"),
+            Err(error) => eprintln!("{plugin}: the reply is not JSON: {error}"),
         }
     }
 }

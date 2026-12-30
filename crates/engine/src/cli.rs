@@ -19,26 +19,27 @@ use crate::sim::{Game, Replay, ReplayError, Simulation};
 use crate::{Diagnostic, Entity, ExploreError, World, check, explore};
 
 const USAGE: &str = "\
-使い方: <ゲーム> <コマンド> [--assets <フォルダ>]
-  check                     すべてのシーンを検査する
-  schema                    シーンに書ける内容を JSON Schema で出す
-  run --headless [進め方] [--record <ファイル>]
-                            画面なしで実行する
-  run [--scene <パス>] [--seed <数>] [--record <ファイル>]
-                            窓を開いて遊ぶ
-  view [進め方]             窓を開き、一時停止、巻き戻し、選択をしながら見る
-  query [進め方] [--entity <パス>] [--every <回数>]
-                            進めた後の状態を出す。--every を付けると、途中の状態もその間隔で出す
-  shot --output <ファイル> [進め方] [--size <幅>x<高さ>]
-                            進めた後の画面を PNG で保存する
-  explore [--scene <パス>] [--seed <数>] [--max-states <数>] [--record <ファイル>]
-                            起こりうる状態を調べ、ルールを破る操作の列を探す
-  replay <ファイル>         記録を再生し、同じ状態になるかを確かめる
+Usage: <game> <command> [--assets <folder>]
+  check                     Check every scene
+  schema                    Print a JSON Schema of what a scene can contain
+  run --headless [progress] [--record <file>]
+                            Run without a screen
+  run [--scene <path>] [--seed <number>] [--record <file>]
+                            Open a window and play
+  view [progress]           Open a window to pause, rewind and select objects
+  query [progress] [--entity <path>] [--every <ticks>]
+                            Print the state after advancing. With --every, also print
+                            the state at that interval
+  shot --output <file> [progress] [--size <width>x<height>]
+                            Save the screen after advancing as a PNG
+  explore [--scene <path>] [--seed <number>] [--max-states <number>] [--record <file>]
+                            Search the reachable states for inputs that break the rules
+  replay <file>             Play back a recording and check that it reaches the same states
 
-進め方: [--scene <パス>] [--seed <数>] [--inputs <ファイル>] [--ticks <回数>]
-        または --replay <ファイル> [--ticks <回数>]
-        --ticks が入力より多ければ、残りは何も操作しない
-        入力は配列で書き、同じものが続くところは {\"repeat\": 30, \"input\": ...} と書ける";
+progress: [--scene <path>] [--seed <number>] [--inputs <file>] [--ticks <number>]
+          or --replay <file> [--ticks <number>]
+          Ticks beyond the inputs run with no input.
+          Inputs are a list. Write {\"repeat\": 30, \"input\": ...} for a run of the same input";
 
 /// The kind of failure.
 #[derive(Debug)]
@@ -123,7 +124,7 @@ fn execute<G: Game>(
     let mut args = args.into_iter();
     let command = args.next().ok_or_else(|| unusable("usage", USAGE))?;
     let mut options = Options::parse(args, assets)?;
-    let screen = || screen.ok_or_else(|| unusable("screen", "このゲームは画面に対応していません"));
+    let screen = || screen.ok_or_else(|| unusable("screen", "this game does not support a screen"));
     match command.as_str() {
         "check" => {
             options.finish()?;
@@ -143,10 +144,7 @@ fn execute<G: Game>(
             if !headless
                 && (options.inputs.is_some() || options.ticks.is_some() || options.replay.is_some())
             {
-                return Err(unusable(
-                    "usage",
-                    "入力を指定して実行するときは --headless を付けてください",
-                ));
+                return Err(unusable("usage", "add --headless to run with inputs"));
             }
             let mut session = options.session::<G>()?;
             options.finish()?;
@@ -203,10 +201,7 @@ fn execute<G: Game>(
             let world = simulation.world();
             let entities = list(world);
             if let Some(filter) = filter.as_ref().filter(|_| entities.is_empty()) {
-                return Err(unusable(
-                    "query",
-                    format!("`{filter}` というエンティティはありません"),
-                ));
+                return Err(unusable("query", format!("there is no entity `{filter}`")));
             }
             let (sounds, native) = world.requests();
             Ok(json!({
@@ -220,7 +215,7 @@ fn execute<G: Game>(
         }
         "shot" => {
             let output =
-                options.output.take().ok_or_else(|| unusable("usage", "--output が必要です"))?;
+                options.output.take().ok_or_else(|| unusable("usage", "--output is required"))?;
             let size = options.size.take().unwrap_or([720, 1280]);
             let session = options.session::<G>()?;
             options.finish()?;
@@ -238,14 +233,14 @@ fn execute<G: Game>(
             if !session.inputs.is_empty() {
                 return Err(unusable(
                     "usage",
-                    "explore は開始の状態から調べます。入力は指定できません",
+                    "explore searches from the starting state and does not accept inputs",
                 ));
             }
             let result = explore::<G>(&session.assets, &session.scene, session.seed, limit)
                 .map_err(|error| match error {
                     ExploreError::Scene(problems) => found(&problems),
                     ExploreError::NoRules => {
-                        unusable("explore", "このゲームは Game::rules を実装していません")
+                        unusable("explore", "this game does not implement Game::rules")
                     }
                 })?;
             let mut findings = Vec::new();
@@ -284,22 +279,21 @@ fn execute<G: Game>(
                     "diverged": { "tick": tick, "expected": expected, "actual": actual },
                 })),
                 ReplayError::Format(format) => {
-                    unusable("replay", format!("記録の形式 {format} には対応していません"))
+                    unusable("replay", format!("recording format {format} is not supported"))
                 }
                 ReplayError::Game(game) => unusable(
                     "replay",
-                    format!("`{game}` の記録です。このゲームは `{}` です", G::NAME),
+                    format!("the recording is for `{game}`, but this game is `{}`", G::NAME),
                 ),
-                ReplayError::HashCount { expected, actual } => unusable(
-                    "replay",
-                    format!("ハッシュが {expected} 個必要ですが、{actual} 個です"),
-                ),
+                ReplayError::HashCount { expected, actual } => {
+                    unusable("replay", format!("expected {expected} hashes, but found {actual}"))
+                }
             })?;
             Ok(
                 json!({ "ok": true, "ticks": replay.inputs.len(), "hash": simulation.world().hash() }),
             )
         }
-        other => Err(unusable("usage", format!("`{other}` というコマンドはありません\n{USAGE}"))),
+        other => Err(unusable("usage", format!("there is no command `{other}`\n{USAGE}"))),
     }
 }
 
@@ -347,7 +341,10 @@ fn read_inputs<I: DeserializeOwned + Clone>(path: &str) -> Result<Vec<I>, Failur
             unusable("read", format!("{path}: [{index}] {at}: {message}"))
         })?;
         if inputs.len().saturating_add(count) > MAX {
-            return Err(unusable("read", format!("{path}: 入力は {MAX} 回までです")));
+            return Err(unusable(
+                "read",
+                format!("{path}: at most {MAX} ticks of input are allowed"),
+            ));
         }
         inputs.extend(std::iter::repeat_n(input, count));
     }
@@ -379,7 +376,7 @@ impl Options {
         let mut options = Self { assets: assets.into(), ..Self::default() };
         while let Some(arg) = args.next() {
             let mut value =
-                || args.next().ok_or_else(|| unusable("usage", format!("{arg} に値がありません")));
+                || args.next().ok_or_else(|| unusable("usage", format!("{arg} needs a value")));
             let number = |error| unusable("usage", format!("{arg}: {error}"));
             match arg.as_str() {
                 "--headless" => options.headless = true,
@@ -396,7 +393,10 @@ impl Options {
                 "--output" => options.output = Some(value()?),
                 "--size" => options.size = Some(parse_size(&value()?)?),
                 _ if arg.starts_with('-') || options.file.is_some() => {
-                    return Err(unusable("usage", format!("`{arg}` は使えません\n{USAGE}")));
+                    return Err(unusable(
+                        "usage",
+                        format!("`{arg}` is not a valid option\n{USAGE}"),
+                    ));
                 }
                 _ => options.file = Some(arg),
             }
@@ -449,7 +449,7 @@ impl Options {
         if unused {
             return Err(unusable(
                 "usage",
-                format!("このコマンドでは使えない指定があります\n{USAGE}"),
+                format!("an option cannot be used with this command\n{USAGE}"),
             ));
         }
         Ok(())
@@ -461,6 +461,6 @@ fn parse_size(text: &str) -> Result<[u32; 2], Failure> {
         .and_then(|(width, height)| Some([width.parse().ok()?, height.parse().ok()?]))
         .filter(|size| size.iter().all(|side| (1..=4096).contains(side)))
         .ok_or_else(|| {
-            unusable("usage", "--size は 720x1280 のように、1 から 4096 で書いてください")
+            unusable("usage", "--size must look like 720x1280, with each side from 1 to 4096")
         })
 }

@@ -34,8 +34,8 @@ impl Fonts {
         let result = assets.read(path).map_err(|error| error.to_string()).and_then(|bytes| {
             let db = self.system.db_mut();
             let source = cosmic_text::fontdb::Source::Binary(std::sync::Arc::new(bytes));
-            let id = *db.load_font_source(source).first().ok_or("フォントとして読めません")?;
-            let face = db.face(id).ok_or("フォントとして読めません")?;
+            let id = *db.load_font_source(source).first().ok_or("cannot be read as a font")?;
+            let face = db.face(id).ok_or("cannot be read as a font")?;
             Ok(face.families.first().map(|(name, _)| name.clone()))
         });
         self.families.insert(path.into(), result.as_ref().ok().cloned().flatten());

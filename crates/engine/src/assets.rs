@@ -47,7 +47,7 @@ impl JsonSchema for AssetPath {
         "AssetPath".into()
     }
     fn json_schema(_: &mut SchemaGenerator) -> Schema {
-        json_schema!({ "type": "string", "description": "アセットのフォルダから見たファイルのパス" })
+        json_schema!({ "type": "string", "description": "File path relative to the assets folder" })
     }
 }
 
@@ -110,7 +110,7 @@ fn list(dir: &Path, prefix: &str, files: &mut BTreeSet<String>) -> io::Result<()
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
         let name = entry.file_name().into_string().map_err(|name| {
-            io::Error::other(format!("UTF-8 で表せないファイル名です: {}", name.display()))
+            io::Error::other(format!("file name is not valid UTF-8: {}", name.display()))
         })?;
         if name.starts_with('.') {
             continue;
